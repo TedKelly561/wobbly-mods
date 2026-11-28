@@ -569,6 +569,9 @@ namespace WobblyMods.HouseMenu.Build
             float next = PieceSizes[(i + 1) % PieceSizes.Length];
             _grid = new GridSettings(next, _grid.Origin);
             _gridLocked = false;
+            // The undo history (e.g. a cleared build that "Undo build brings back") is about the old size and spot;
+            // undoing it now would bring the old house back at the new size. Start fresh instead.
+            _editor.ClearAllHistory();
             return "Pieces are now " + next + " m.";
         }
 
@@ -609,11 +612,9 @@ namespace WobblyMods.HouseMenu.Build
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 string text = BuildSerializer.Write(_model, _grid, "Build " + slot);
-                // Write to a temporary file first so a crash mid-save can't wreck the old save.
-                string temp = path + ".tmp";
-                File.WriteAllText(temp, text);
-                if (File.Exists(path)) File.Delete(path);
-                File.Move(temp, path);
+                // Same safe write as house saves (temp file swapped in, backups kept): the old Delete-then-Move
+                // could leave no save at all if the game crashed or the cloud sync locked the file in between.
+                WobblyMods.Core.SaveFiles.WriteWithBackups(path, text, 3);
                 Plugin.Log.LogInfo("Build: saved " + _model.Count + " blocks to " + path);
                 return "Saved Build " + slot + " (" + _model.Count + " blocks).";
             }

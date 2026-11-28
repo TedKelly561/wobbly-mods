@@ -207,15 +207,28 @@ namespace WobblyMods.Core
             return session;
         }
 
+        /// <summary>
+        /// Raised when a menu item's action throws. The other players still update that frame, and the player whose
+        /// item failed sees a short status message instead.
+        /// </summary>
+        public event Action<PlayerSession, Exception> ActionFailed;
+
         /// <summary>Updates every player from their own input. Call once per frame.</summary>
         public void Update()
         {
             for (int i = 0; i < MaxPlayers; i++)
             {
                 PlayerSession s = _slots[i];
-                if (s != null)
+                if (s == null) continue;
+                try
                 {
                     s.Update();
+                }
+                catch (Exception e)
+                {
+                    s.Status = "Oops, that didn't work.";
+                    Action<PlayerSession, Exception> handler = ActionFailed;
+                    if (handler != null) handler(s, e);
                 }
             }
         }

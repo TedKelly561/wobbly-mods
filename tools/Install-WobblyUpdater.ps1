@@ -57,7 +57,14 @@ if (Test-Path (Join-Path $RepoDir ".git")) {
 $updater = Join-Path $RepoDir "tools\Update-WobblyMods.ps1"
 $arguments = ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -RepoDir "{1}" -Branch "{2}" -GameDir "{3}"' -f
               $updater, $RepoDir, $Branch, $GameDir)
-$action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $arguments
+# "powershell -WindowStyle Hidden" still flashes a console window for a moment every hour, which can pull a
+# full-screen game out of focus. Windows 10 21H2 and newer can run it with no window at all (conhost --headless).
+$headless = ([Environment]::OSVersion.Version.Build -ge 19044) -and (Test-Path "$env:SystemRoot\System32\conhost.exe")
+if ($headless) {
+    $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" -Argument ("--headless powershell.exe " + $arguments)
+} else {
+    $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $arguments
+}
 $atLogon = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $hourly = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Hours 1)
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
@@ -65,7 +72,7 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatt
 Register-ScheduledTask -TaskName "Wobbly Mods Updater" -Action $action -Trigger @($atLogon, $hourly) -Settings $settings `
     -Description "Keeps Skylar's Wobbly Life mods up to date from GitHub (skips while the game runs). Log: %LOCALAPPDATA%\WobblyMods\update.log" `
     -Force | Out-Null
-Say "Scheduled task 'Wobbly Mods Updater' registered (at sign-in and every hour)."
+Say ("Scheduled task 'Wobbly Mods Updater' registered (at sign-in and every hour{0})." -f $(if ($headless) { ", with no window" } else { "" }))
 
 # 4. Shared saves.
 if ($SaveFolder -eq "<auto>") {
@@ -92,10 +99,13 @@ if ($SaveFolder) {
     }
 
     # Set [Saves] SaveFolder in the mod's config (the mod adds any other missing settings itself).
+    # Read and written as UTF-8 without a byte-order mark (what BepInEx uses): Windows PowerShell 5.1's
+    # Get-Content/Set-Content default to the ANSI code page and would mangle a non-English folder name.
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
     $line = "SaveFolder = " + $SaveFolder
     if (Test-Path $cfg) {
         $lines = New-Object System.Collections.Generic.List[string]
-        $lines.AddRange([string[]](Get-Content $cfg))
+        $lines.AddRange([string[]][System.IO.File]::ReadAllLines($cfg, $utf8))
         $at = -1
         for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\s*SaveFolder\s*=') { $at = $i } }
         if ($at -ge 0) {
@@ -105,10 +115,10 @@ if ($SaveFolder) {
             for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i].Trim() -eq "[Saves]") { $section = $i } }
             if ($section -ge 0) { $lines.Insert($section + 1, $line) } else { $lines.Add(""); $lines.Add("[Saves]"); $lines.Add($line) }
         }
-        Set-Content -Path $cfg -Value $lines
+        [System.IO.File]::WriteAllLines($cfg, [string[]]$lines, $utf8)
     } else {
         New-Item -ItemType Directory -Force -Path (Split-Path $cfg) | Out-Null
-        Set-Content -Path $cfg -Value @("[Saves]", $line)
+        [System.IO.File]::WriteAllLines($cfg, [string[]]@("[Saves]", $line), $utf8)
     }
     Say "Saves will be kept in $SaveFolder (set in $cfg)."
 } else {

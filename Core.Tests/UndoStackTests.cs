@@ -30,6 +30,23 @@ namespace WobblyMods.Core.Tests
         }
 
         [Fact]
+        public void UndoAll_KeepsGoingPastAFailingRevert()
+        {
+            var undo = new UndoStack();
+            int value = 0;
+            string failed = null;
+            undo.RevertFailed += (d, e) => failed = d;
+            undo.Push("one", () => value -= 1); value += 1;
+            undo.Push("broken", () => { throw new System.InvalidOperationException("gone"); });
+            undo.Push("three", () => value -= 3); value += 3;
+
+            Assert.Equal(3, undo.UndoAll());
+            Assert.Equal(0, value);
+            Assert.Equal(0, undo.Count);
+            Assert.Equal("broken", failed);
+        }
+
+        [Fact]
         public void UndoAll_RevertsEverythingAndCounts()
         {
             var undo = new UndoStack();

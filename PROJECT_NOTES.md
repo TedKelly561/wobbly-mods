@@ -267,6 +267,8 @@ The current menu assumes one player: one mouse, one camera (`Camera.main`), one 
 
 ## How the agent team works
 
+**A session new to the play laptop starts with `docs/handoffs/START-HERE-laptop-session.md`** (also a hub doc, "START HERE: laptop session"): who does what, where everything is on ROADWS3, how a test session goes, and the rules.
+
 **Machines since 2026-11-27:** the Legion (ROADWS2) was wiped and is gone. **ROADWS3** is the play laptop now (RTX 5080 Laptop GPU, 16 GB VRAM), set up in hub task 547: Steam, Wobbly Life, BepInEx 5.4.23.5, the scheduled task "Wobbly Mods Updater" (hourly and at sign-in), and saves in `G:\My Drive\WobblyLifeSaves`. On ROADWS3 the repo is at `C:\dev\personal-TedKelly561\wobbly-mods-main`, so the updater installer needs `-RepoDir` with that path (every time it is run). Sessions work in that same folder; the updater should get its own clone (`tools/README.md` says why and how). REMOTEWS2 (RTX 3060) is being moved to a relative's house and is not the play machine.
 
 **Earlier machine names (2026-11-19; kept so older notes make sense, no longer the setup):** ROADWS2 was the Legion laptop (it ran the local worker and Ollama). REMOTEWS2 was the living-room box (RTX 3060, 12 GB) where the family played, with the auto-updater and Google Drive saves. Earlier notes that call ROADWS2 "the home PC" or say the jobs "didn't run on the Legion" mean the Legion.

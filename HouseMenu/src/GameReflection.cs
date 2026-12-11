@@ -105,19 +105,21 @@ namespace WobblyMods.HouseMenu
         /// Pauses or resumes one player's game controls and camera, and shows or hides their cursor, using the game's own
         /// per-player calls (Scout report 1): DisableGameplayInput(handle, bResetTransformInput) /
         /// EnableGameplayInput(handle), ShowCursor(handle) / HideCursor(handle).
-        /// Each pause must be matched by a resume with the same handle. Returns false if the calls aren't found.
+        /// Each pause must be matched by a resume with the same handle. Returns true if any of the three calls worked,
+        /// so the caller records the pause and always sends the matching resume (a pause that only half worked used to
+        /// go unrecorded, which left the camera frozen after the menu closed and re-sent the pause every frame).
         /// </summary>
         public static bool SetGameplayPaused(object playerController, object handle, bool paused)
         {
             object input = InputManagerOf(playerController);
             if (input == null) return false;
 
-            bool ok = paused
+            bool controls = paused
                 ? CallWith(input, "DisableGameplayInput", handle, true)
                 : CallWith(input, "EnableGameplayInput", handle);
-            CallWith(input, paused ? "DisableGameplayCameraInput" : "EnableGameplayCameraInput", handle);
-            CallWith(input, paused ? "ShowCursor" : "HideCursor", handle);
-            return ok;
+            bool camera = CallWith(input, paused ? "DisableGameplayCameraInput" : "EnableGameplayCameraInput", handle);
+            bool cursor = CallWith(input, paused ? "ShowCursor" : "HideCursor", handle);
+            return controls || camera || cursor;
         }
 
         /// <summary>Calls a method with exactly these arguments. Returns false if it isn't found or throws.</summary>

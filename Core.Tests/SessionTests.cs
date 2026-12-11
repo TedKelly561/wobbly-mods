@@ -56,6 +56,32 @@ namespace WobblyMods.Core.Tests
         }
 
         [Fact]
+        public void ThrowingItem_OtherPlayersStillUpdate_AndFailureIsReported()
+        {
+            var world = new int[4];
+            var mgr = new SessionManager(s =>
+            {
+                var page = new MenuPage("p");
+                if (s.PlayerIndex == 0) page.MainTab().Add("Boom", () => { throw new InvalidOperationException("boom"); });
+                else page.MainTab().Add("Add", () => world[s.PlayerIndex]++);
+                return page;
+            });
+            var p1 = new FakeInput();
+            var p2 = new FakeInput();
+            PlayerSession s1 = mgr.Join(p1);
+            mgr.Join(p2);
+            Exception seen = null;
+            mgr.ActionFailed += (s, e) => seen = e;
+
+            p1.Press(MenuAction.ToggleMenu); p2.Press(MenuAction.ToggleMenu); Frame(mgr, p1, p2);
+            p1.Press(MenuAction.Select); p2.Press(MenuAction.Select); Frame(mgr, p1, p2);
+
+            Assert.Equal(1, world[1]);
+            Assert.IsType<InvalidOperationException>(seen);
+            Assert.False(string.IsNullOrEmpty(s1.Status));
+        }
+
+        [Fact]
         public void EachPlayerHasOwnMenuState()
         {
             var world = new int[4];

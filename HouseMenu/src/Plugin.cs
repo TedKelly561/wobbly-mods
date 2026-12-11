@@ -16,7 +16,7 @@ namespace WobblyMods.HouseMenu
     {
         public const string PluginGuid = "wobblymods.housemenu";
         public const string PluginName = "Wobbly House Menu";
-        public const string PluginVersion = "0.40.0";
+        public const string PluginVersion = "0.40.1";
 
         internal static ManualLogSource Log;
 
@@ -41,10 +41,14 @@ namespace WobblyMods.HouseMenu
         private readonly object[] _playerControllers = new object[SessionManager.MaxPlayers];
         private readonly object[] _pauseHandles = new object[SessionManager.MaxPlayers];
         private readonly object[] _pausedController = new object[SessionManager.MaxPlayers];
+        private readonly bool[] _menuWasOpen = new bool[SessionManager.MaxPlayers];
+        private readonly float[] _menuClosedAt = new float[SessionManager.MaxPlayers];
+        private DiskLog _diskLog;
 
         private void Awake()
         {
             Log = Logger;
+            _diskLog = DiskLog.Start();
             CustomModels.Init();
             Outfits.Init(Config);
             Tanks.BigAquarium.RippleStrength = Mathf.Clamp(Config.Bind("Aquarium", "RippleStrength", 1f,
@@ -65,9 +69,9 @@ namespace WobblyMods.HouseMenu
                 "Grown-ups only. true = about 15 seconds after the game world loads, place every menu item once in front of " +
                 "player 1, check it stays, remove it, and log \"Menu check: ...\". Items that fail are hidden from the menu " +
                 "(listed in BepInEx\\config\\WobblyMods.hidden-items-v2.txt); hidden items that pass come back. Set back to false afterwards.").Value);
-            ModelPack.Init(Config.Bind("Furniture", "ModelSize", 2.4f,
-                "Size multiplier for model-pack furniture (the .obj files in plugins\\WobblyMods\\models\\furniture). " +
-                "The log prints each model's size in meters the first time it is placed. Small things (blender, toaster, books...) are 1.8 times bigger again; walls and floors always stay at 2.").Value);
+            ModelPack.Init(Mathf.Clamp(Config.Bind("Furniture", "ModelSize", 2.4f,
+                "Size multiplier for model-pack furniture (the .obj files in plugins\\WobblyMods\\models\\furniture), 0.5 to 6. " +
+                "The log prints each model's size in meters the first time it is placed. Small things (blender, toaster, books...) are 1.8 times bigger again; walls and floors always stay at 2.").Value, 0.5f, 6f));
             SavePaths.Init(Config.Bind("Saves", "SaveFolder", "",
                 "Folder for saved houses and builds. Empty = BepInEx\\config. Point both PCs at the same cloud-synced " +
                 "folder (e.g. %OneDrive%\\WobblyLifeSaves) so Skylar's saves follow her.").Value);
@@ -116,13 +120,17 @@ namespace WobblyMods.HouseMenu
             _sessions = new SessionManager(HousePlayerMenu.BuildRootPage);
             _sessions.PlayerJoined += MenuSounds.Attach;
             _sessions.PlayerJoined += HousePlayerMenu.Attach;
+            _sessions.ActionFailed += (s, e) => Log.LogError("Player " + (s.PlayerIndex + 1) + " menu action failed: " + e);
+            _sessions.PlayerJoined += s => s.Undo.RevertFailed += (what, e) =>
+                Log.LogWarning("Player " + (s.PlayerIndex + 1) + ": couldn't undo '" + what + "' (" + e.Message + "); carried on.");
 
             // Player 1 always exists, driven by the keyboard backup; controllers are added by SyncPlayers.
             _keyboard = new KeyboardPlayerInput(() => _menuKey.Value);
             _keyboardPlayer = _sessions.Join(0, _keyboard);
 
             _window = new HouseMenuWindow(_sessions);
-            Log.LogInfo(PluginName + " " + PluginVersion + " loaded.");
+            Log.LogInfo(PluginName + " " + PluginVersion + " loaded." +
+                        (_diskLog != null ? " This session's log is also kept in " + DiskLog.Folder + "." : ""));
             // What the automatic updater last did on this PC. If it failed, say so loudly here; the menu also
             // shows the version in orange with a "!" so a grown-up notices that updates have stopped.
             Log.LogInfo(UpdateStatus.Summary);
@@ -152,7 +160,7 @@ namespace WobblyMods.HouseMenu
                 {
                     // In one of the game's own screens RB belongs to the game: stay quiet (no shot, no pop).
                     if (!Fun.GameControlsOn(pair.Key)) continue;
-                    string shot = Fun.Fire(pair.Key);
+                    string shot = Fun.Fire(pair.Key, menu != null ? menu.Undo : null);
                     Log.LogInfo("Player " + (pair.Key + 1) + " fun tool: " + shot);
                     MenuSounds.Play(MenuSound.Pop);
                     continue;
@@ -293,7 +301,18 @@ namespace WobblyMods.HouseMenu
             {
                 PlayerSession session = _sessions.Get(i);
                 object controller = _playerControllers[i];
-                bool wantPaused = session != null && session.IsOpen && controller != null;
+                bool menuOpen = session != null && session.IsOpen && controller != null;
+                if (_menuWasOpen[i] && !menuOpen) _menuClosedAt[i] = Time.unscaledTime;
+                _menuWasOpen[i] = menuOpen;
+
+                // Just after the menu closes, stay paused while the button that closed it is still down (A on a tool,
+                // B on the first page, or the LB+RB hold), so the game doesn't also see that press. Never for more
+                // than 3 seconds, in case a button reads as stuck.
+                RewiredPlayerInput pad;
+                bool closingPress = !menuOpen && controller != null && ReferenceEquals(_pausedController[i], controller) &&
+                                    _controllers.TryGetValue(i, out pad) && pad.MenuButtonsHeld &&
+                                    Time.unscaledTime - _menuClosedAt[i] < 3f;
+                bool wantPaused = menuOpen || closingPress;
 
                 // Resume if the menu closed, or the paused controller is no longer this player's.
                 if (_pausedController[i] != null && (!wantPaused || !ReferenceEquals(_pausedController[i], controller)))
@@ -328,6 +347,12 @@ namespace WobblyMods.HouseMenu
                     GameReflection.SetGameplayPaused(_pausedController[i], _pauseHandles[i], false);
                     _pausedController[i] = null;
                 }
+            }
+            if (_diskLog != null)
+            {
+                BepInEx.Logging.Logger.Listeners.Remove(_diskLog);
+                _diskLog.Dispose();
+                _diskLog = null;
             }
         }
 

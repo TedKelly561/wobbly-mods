@@ -1,0 +1,5 @@
+# Quaternius Animated LowPoly Dinosaurs (CC0), as toy figures. Kd converted to sRGB with tools/art/srgb_mtl.py.
+scale = 0.02
+front = +z
+room = Kids' room
+surface = scales

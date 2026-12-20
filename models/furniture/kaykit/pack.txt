@@ -1,0 +1,3 @@
+# KayKit Furniture Bits 1.0 by Kay Lousberg (CC0). Fronts face +Z; sizes match the Kenney pack at 0.375.
+scale = 0.375
+front = +z

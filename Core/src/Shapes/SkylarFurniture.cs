@@ -63,26 +63,26 @@ namespace WobblyMods.Core.Shapes
 
         private static void KidTable(List<ColoredMesh> p)
         {
-            p.Add(Box(Orange, 1.0f, 0.06f, 0.7f, 0f, 0.47f, 0f));
+            p.Add(Box(Orange, 1.0f, 0.06f, 0.7f, 0f, 0.47f, 0f, Surfaces.Wood));
             for (int x = -1; x <= 1; x += 2)
                 for (int z = -1; z <= 1; z += 2)
-                    p.Add(Post(Green, 0.045f, 0.44f, 0.42f * x, 0f, 0.27f * z));
+                    p.Add(Post(Green, 0.045f, 0.44f, 0.42f * x, 0f, 0.27f * z, Surfaces.Wood));
         }
 
         private static void KidChair(List<ColoredMesh> p)
         {
-            p.Add(Box(Green, 0.42f, 0.05f, 0.42f, 0f, 0.3f, 0f));
-            p.Add(Box(Green, 0.42f, 0.36f, 0.05f, 0f, 0.55f, -0.185f));
-            p.Add(Box(Orange, 0.3f, 0.08f, 0.055f, 0f, 0.6f, -0.185f)); // a stripe on the backrest
+            p.Add(Box(Green, 0.42f, 0.05f, 0.42f, 0f, 0.3f, 0f, Surfaces.Wood));
+            p.Add(Box(Green, 0.42f, 0.36f, 0.05f, 0f, 0.55f, -0.185f, Surfaces.Wood));
+            p.Add(Box(Orange, 0.3f, 0.08f, 0.055f, 0f, 0.6f, -0.185f, Surfaces.Wood)); // a stripe on the backrest
             for (int x = -1; x <= 1; x += 2)
                 for (int z = -1; z <= 1; z += 2)
-                    p.Add(Post(Orange, 0.03f, 0.28f, 0.17f * x, 0f, 0.17f * z));
+                    p.Add(Post(Orange, 0.03f, 0.28f, 0.17f * x, 0f, 0.17f * z, Surfaces.Wood));
         }
 
         private static void BeanBag(List<ColoredMesh> p)
         {
-            p.Add(Blob(Green, 0.48f, 0.26f, 0.48f, 0f, 0.26f, 0f));
-            p.Add(Blob(Green, 0.36f, 0.24f, 0.3f, 0f, 0.46f, -0.14f));
+            p.Add(Blob(Green, 0.48f, 0.26f, 0.48f, 0f, 0.26f, 0f, Surfaces.Fabric));
+            p.Add(Blob(Green, 0.36f, 0.24f, 0.3f, 0f, 0.46f, -0.14f, Surfaces.Fabric));
             p.Add(Blob(Orange, 0.07f, 0.04f, 0.07f, 0f, 0.69f, -0.14f)); // the little tie on top
         }
 
@@ -96,21 +96,21 @@ namespace WobblyMods.Core.Shapes
                 ring.Add(new V3((float)Math.Cos(a) * 0.38f, 0.11f, (float)Math.Sin(a) * 0.38f));
                 radii.Add(0.11f);
             }
-            p.Add(new ColoredMesh(Shapes.Tube(ring, radii, 10), Orange));
-            p.Add(Blob(Cream, 0.36f, 0.07f, 0.36f, 0f, 0.08f, 0f));
-            p.Add(Blob(Green, 0.08f, 0.05f, 0.05f, 0.1f, 0.15f, 0.1f)); // a toy mouse
+            p.Add(new ColoredMesh(Shapes.Tube(ring, radii, 10), Orange, Surfaces.Fabric));
+            p.Add(Blob(Cream, 0.36f, 0.07f, 0.36f, 0f, 0.08f, 0f, Surfaces.Fur));
+            p.Add(Blob(Green, 0.08f, 0.05f, 0.05f, 0.1f, 0.15f, 0.1f, Surfaces.Fur)); // a toy mouse
         }
 
         private static void CatTree(List<ColoredMesh> p)
         {
-            p.Add(Box(Green, 0.7f, 0.06f, 0.7f, 0f, 0.03f, 0f));
-            p.Add(Post(Cream, 0.07f, 1.25f, 0f, 0.06f, 0f));
-            p.Add(Post(Orange, 0.3f, 0.05f, 0.18f, 0.6f, 0f));
-            p.Add(Post(Orange, 0.28f, 0.05f, 0f, 1.3f, 0f));
-            p.Add(Blob(Cream, 0.24f, 0.05f, 0.24f, 0f, 1.37f, 0f));
+            p.Add(Box(Green, 0.7f, 0.06f, 0.7f, 0f, 0.03f, 0f, Surfaces.Rug));
+            p.Add(Post(Cream, 0.07f, 1.25f, 0f, 0.06f, 0f, Surfaces.Sisal));
+            p.Add(Post(Orange, 0.3f, 0.05f, 0.18f, 0.6f, 0f, Surfaces.Rug));
+            p.Add(Post(Orange, 0.28f, 0.05f, 0f, 1.3f, 0f, Surfaces.Rug));
+            p.Add(Blob(Cream, 0.24f, 0.05f, 0.24f, 0f, 1.37f, 0f, Surfaces.Fur));
             // A ball on a string, to bat at.
             p.Add(Post(Dark, 0.008f, 0.25f, 0.4f, 0.35f, 0f));
-            p.Add(Blob(Green, 0.06f, 0.06f, 0.06f, 0.4f, 0.31f, 0f));
+            p.Add(Blob(Green, 0.06f, 0.06f, 0.06f, 0.4f, 0.31f, 0f, Surfaces.Sisal));
         }
 
         private static void FishRug(List<ColoredMesh> p)
@@ -126,10 +126,10 @@ namespace WobblyMods.Core.Shapes
             float[] tail = { -0.3f, 0.14f, -0.6f, 0.36f, -0.52f, 0f, -0.6f, -0.36f, -0.3f, -0.14f };
             ShapeMesh rug = Shapes.Extrude(RugOutline(body), 0.03f);
             rug.Append(Shapes.Extrude(RugOutline(tail), 0.03f));
-            p.Add(new ColoredMesh(rug.Transformed(One, 0f, 90f, new V3(0f, 0.015f, 0f)), Orange));
+            p.Add(new ColoredMesh(rug.Transformed(One, 0f, 90f, new V3(0f, 0.015f, 0f)), Orange, Surfaces.Rug));
             p.Add(Post(Black, 0.035f, 0.035f, 0.42f, 0f, -0.1f));
-            p.Add(Box(Green, 0.05f, 0.032f, 0.5f, 0.1f, 0.016f, 0f));   // stripes
-            p.Add(Box(Green, 0.05f, 0.032f, 0.4f, -0.1f, 0.016f, 0f));
+            p.Add(Box(Green, 0.05f, 0.032f, 0.5f, 0.1f, 0.016f, 0f, Surfaces.Rug));   // stripes
+            p.Add(Box(Green, 0.05f, 0.032f, 0.4f, -0.1f, 0.016f, 0f, Surfaces.Rug));
         }
 
         private static List<V3> RugOutline(float[] xy)
@@ -141,34 +141,34 @@ namespace WobblyMods.Core.Shapes
 
         private static void MonsterTruck(List<ColoredMesh> p)
         {
-            p.Add(Box(Orange, 0.36f, 0.16f, 0.74f, 0f, 0.45f, 0f));
-            p.Add(Box(Green, 0.32f, 0.17f, 0.3f, 0f, 0.61f, -0.06f));
+            p.Add(Box(Orange, 0.36f, 0.16f, 0.74f, 0f, 0.45f, 0f, Surfaces.Plastic));
+            p.Add(Box(Green, 0.32f, 0.17f, 0.3f, 0f, 0.61f, -0.06f, Surfaces.Plastic));
             p.Add(Box(Dark, 0.33f, 0.1f, 0.2f, 0f, 0.62f, -0.06f));        // windows
-            p.Add(Box(Green, 0.38f, 0.04f, 0.5f, 0f, 0.5f, 0f));           // a green stripe
-            p.Add(Box(Dark, 0.3f, 0.06f, 0.6f, 0f, 0.34f, 0f));            // chassis
+            p.Add(Box(Green, 0.38f, 0.04f, 0.5f, 0f, 0.5f, 0f, Surfaces.Plastic));           // a green stripe
+            p.Add(Box(Dark, 0.3f, 0.06f, 0.6f, 0f, 0.34f, 0f, Surfaces.Metal));            // chassis
             for (int x = -1; x <= 1; x += 2)
             {
                 for (int z = -1; z <= 1; z += 2)
                 {
-                    p.Add(Wheel(Dark, 0.19f, 0.16f, 0.25f * x, 0.19f, 0.25f * z));
-                    p.Add(Wheel(Orange, 0.08f, 0.17f, 0.25f * x, 0.19f, 0.25f * z));
+                    p.Add(Wheel(Dark, 0.19f, 0.16f, 0.25f * x, 0.19f, 0.25f * z, Surfaces.Tire));
+                    p.Add(Wheel(Orange, 0.08f, 0.17f, 0.25f * x, 0.19f, 0.25f * z, Surfaces.Metal));
                 }
             }
         }
 
         private static void DinoToy(List<ColoredMesh> p)
         {
-            p.Add(Blob(Green, 0.2f, 0.22f, 0.3f, 0f, 0.36f, 0f));
-            p.Add(Blob(Green, 0.14f, 0.13f, 0.2f, 0f, 0.62f, 0.26f));
+            p.Add(Blob(Green, 0.2f, 0.22f, 0.3f, 0f, 0.36f, 0f, Surfaces.Scales));
+            p.Add(Blob(Green, 0.14f, 0.13f, 0.2f, 0f, 0.62f, 0.26f, Surfaces.Scales));
             p.Add(Blob(Cream, 0.15f, 0.16f, 0.22f, 0f, 0.3f, 0.06f));     // belly
             var tail = new List<V3> { new V3(0f, 0.32f, -0.2f), new V3(0f, 0.22f, -0.45f), new V3(0f, 0.1f, -0.66f), new V3(0f, 0.04f, -0.8f) };
-            p.Add(new ColoredMesh(Shapes.Tube(tail, new List<float> { 0.15f, 0.1f, 0.05f, 0f }, 12), Green));
+            p.Add(new ColoredMesh(Shapes.Tube(tail, new List<float> { 0.15f, 0.1f, 0.05f, 0f }, 12), Green, Surfaces.Scales));
             for (int s = -1; s <= 1; s += 2)
             {
-                p.Add(Post(Green, 0.075f, 0.22f, 0.12f * s, 0f, 0.02f));
+                p.Add(Post(Green, 0.075f, 0.22f, 0.12f * s, 0f, 0.02f, Surfaces.Scales));
                 p.Add(Blob(White, 0.035f, 0.04f, 0.03f, 0.085f * s, 0.68f, 0.38f));
                 p.Add(Blob(Black, 0.018f, 0.022f, 0.018f, 0.09f * s, 0.685f, 0.405f));
-                p.Add(Blob(Green, 0.04f, 0.09f, 0.04f, 0.16f * s, 0.42f, 0.22f)); // little arms
+                p.Add(Blob(Green, 0.04f, 0.09f, 0.04f, 0.16f * s, 0.42f, 0.22f, Surfaces.Scales)); // little arms
             }
             float[] spineZ = { 0.2f, 0.02f, -0.16f, -0.36f, -0.54f };
             float[] spineY = { 0.72f, 0.56f, 0.5f, 0.32f, 0.18f };
@@ -179,47 +179,47 @@ namespace WobblyMods.Core.Shapes
         private static void RedtailPlush(List<ColoredMesh> p)
         {
             foreach (ColoredMesh part in RedtailModel.Build())
-                p.Add(new ColoredMesh(part.Mesh.Transformed(new V3(0.8f, 0.8f, 0.8f), 0f, 0f, V3.Zero), part.Color));
+                p.Add(new ColoredMesh(part.Mesh.Transformed(new V3(0.8f, 0.8f, 0.8f), 0f, 0f, V3.Zero), part.Color, Surfaces.Fur));
         }
 
         private static void TrampolineRug(List<ColoredMesh> p)
         {
-            p.Add(Post(Green, 0.8f, 0.07f, 0f, 0f, 0f));
-            p.Add(Post(Orange, 0.66f, 0.03f, 0f, 0.06f, 0f));
+            p.Add(Post(Green, 0.8f, 0.07f, 0f, 0f, 0f, Surfaces.Fabric));
+            p.Add(Post(Orange, 0.66f, 0.03f, 0f, 0.06f, 0f, Surfaces.Fabric));
             // A star of stripes on top, so it reads as "bouncy".
-            p.Add(Box(Green, 1.0f, 0.02f, 0.1f, 0f, 0.1f, 0f));
-            p.Add(Box(Green, 0.1f, 0.02f, 1.0f, 0f, 0.1f, 0f));
+            p.Add(Box(Green, 1.0f, 0.02f, 0.1f, 0f, 0.1f, 0f, Surfaces.Fabric));
+            p.Add(Box(Green, 0.1f, 0.02f, 1.0f, 0f, 0.1f, 0f, Surfaces.Fabric));
         }
 
         // ---- Building blocks ----
 
         /// <summary>A box: size (w, h, d), centered at (cx, cy, cz).</summary>
-        private static ColoredMesh Box(Rgb color, float w, float h, float d, float cx, float cy, float cz)
+        private static ColoredMesh Box(Rgb color, float w, float h, float d, float cx, float cy, float cz, string surface = null)
         {
             var outline = new List<V3>
             {
                 new V3(-w / 2f, -h / 2f, 0f), new V3(w / 2f, -h / 2f, 0f), new V3(w / 2f, h / 2f, 0f), new V3(-w / 2f, h / 2f, 0f)
             };
-            return new ColoredMesh(Shapes.Extrude(outline, d).Transformed(One, 0f, 0f, new V3(cx, cy, cz)), color);
+            return new ColoredMesh(Shapes.Extrude(outline, d).Transformed(One, 0f, 0f, new V3(cx, cy, cz)), color, surface);
         }
 
         /// <summary>An upright round post: its bottom center is at (x, y, z).</summary>
-        private static ColoredMesh Post(Rgb color, float radius, float height, float x, float y, float z)
+        private static ColoredMesh Post(Rgb color, float radius, float height, float x, float y, float z, string surface = null)
         {
-            return new ColoredMesh(Shapes.Cylinder(radius, height, 16).Transformed(One, 0f, 0f, new V3(x, y, z)), color);
+            return new ColoredMesh(Shapes.Cylinder(radius, height, 16).Transformed(One, 0f, 0f, new V3(x, y, z)), color, surface);
         }
 
-        private static ColoredMesh Blob(Rgb color, float rx, float ry, float rz, float x, float y, float z)
+        private static ColoredMesh Blob(Rgb color, float rx, float ry, float rz, float x, float y, float z, string surface = null)
         {
-            return new ColoredMesh(Shapes.Ellipsoid(new V3(rx, ry, rz), 18, 10).Transformed(One, 0f, 0f, new V3(x, y, z)), color);
+            return new ColoredMesh(Shapes.Ellipsoid(new V3(rx, ry, rz), 18, 10).Transformed(One, 0f, 0f, new V3(x, y, z)), color, surface);
         }
 
         /// <summary>A wheel whose axle runs along X, centered at (x, y, z).</summary>
-        private static ColoredMesh Wheel(Rgb color, float radius, float width, float x, float y, float z)
+        private static ColoredMesh Wheel(Rgb color, float radius, float width, float x, float y, float z, string surface = null)
         {
             ShapeMesh upright = Shapes.Cylinder(radius, width, 18).Transformed(One, 0f, 0f, new V3(0f, -width / 2f, 0f));
             ShapeMesh alongZ = upright.Transformed(One, 0f, 90f, V3.Zero);
-            return new ColoredMesh(alongZ.Transformed(One, 90f, 0f, new V3(x, y, z)), color);
+            return new ColoredMesh(alongZ.Transformed(One, 90f, 0f, new V3(x, y, z)), color, surface);
         }
 
         /// <summary>Moves everything so the lowest point is on y = 0 and it is centered on X and Z.</summary>
@@ -236,7 +236,7 @@ namespace WobblyMods.Core.Shapes
             var shift = new V3(-(min.X + max.X) / 2f, -min.Y, -(min.Z + max.Z) / 2f);
             var moved = new List<ColoredMesh>();
             foreach (ColoredMesh part in parts)
-                moved.Add(new ColoredMesh(part.Mesh.Transformed(One, 0f, 0f, shift), part.Color));
+                moved.Add(new ColoredMesh(part.Mesh.Transformed(One, 0f, 0f, shift), part.Color, part.Surface));
             return moved;
         }
     }

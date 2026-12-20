@@ -7,7 +7,7 @@ automatically: the name gives the label ("kitchenFridge" becomes "kitchen fridge
 
 Each subfolder of `models/furniture/` is another pack, with its own ids (`m-<folder>-<name>`) and an optional `pack.txt`:
 `scale = 0.375` (size compared with the Kenney pack), `front = +z` (models face +Z instead of -Z), `room = Kitchen` (one room page for
-the whole pack). A material with a `map_Kd` picture keeps the model's own texture coordinates; the picture must sit in the same folder.
+the whole pack), `surface = scales` (a surface picture for every plain-colour part). A material with a `map_Kd` picture keeps the model's own texture coordinates; the picture must sit in the same folder.
 The Kenney pieces' plain colours get the surface pictures from `models/textures/`.
 
 Only add models whose licence allows it, and record the pack, author and licence below.

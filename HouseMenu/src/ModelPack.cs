@@ -145,6 +145,8 @@ namespace WobblyMods.HouseMenu
             public bool FrontPlusZ;
             /// <summary>The room page for every model of the pack, or null to sort by name as usual.</summary>
             public string Room;
+            /// <summary>A surface picture (Core Surfaces) for every plain-colour part of the pack, or null.</summary>
+            public string Surface;
         }
 
         private static readonly Dictionary<string, Pack> Packs = new Dictionary<string, Pack>(StringComparer.OrdinalIgnoreCase);
@@ -169,6 +171,7 @@ namespace WobblyMods.HouseMenu
                 if (key == "scale" && float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f) && f > 0f)
                     pack.Scale = f;
                 else if (key == "front") pack.FrontPlusZ = value == "+z";
+                else if (key == "surface" && WobblyMods.Core.Shapes.Surfaces.IsKnown(value)) pack.Surface = value;
                 else if (key == "room")
                 {
                     string room = line.Substring(eq + 1).Trim();
@@ -297,8 +300,10 @@ namespace WobblyMods.HouseMenu
                 if (File.Exists(mtlPath)) mtl = File.ReadAllText(mtlPath);
                 List<ColoredMesh> parts = ObjModel.Parse(obj, mtl, new Rgb(200, 200, 200));
                 string folder = Path.GetDirectoryName(objPath) ?? "";
+                string packSurface = PackFor(objPath).Surface;
                 foreach (ColoredMesh part in parts)
                 {
+                    if (packSurface != null && part.Texture == null) part.Surface = packSurface;
                     if (part.Texture == null) continue;
                     // The picture must sit in the model's own folder (ObjModel already refuses ".." and full paths).
                     string picture = Path.GetFullPath(Path.Combine(folder, part.Texture));

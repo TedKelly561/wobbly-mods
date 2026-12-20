@@ -26,7 +26,8 @@ the copy in the repo is newer.
 2. Read `docs/handoffs/2026-11-28-refinement-pass-0.40.0.md` in the repo: what changed in 0.39.1 to 0.40.0
    and the test order.
 3. Check the laptop (read only):
-   - `git -C "C:\dev\personal-TedKelly561\wobbly-mods-main" status -sb` (branch `ccr-f341f2cb-pr00zz`, clean?)
+   - `git -C "C:\dev\wobbly-mods" status -sb` (the updater's own clone: branch `ccr-f341f2cb-pr00zz`, clean?
+     Look only; never edit it)
    - the last 20 lines of `%LOCALAPPDATA%\WobblyMods\update.log`
    - `BepInEx\plugins\WobblyMods\installed-commit.txt` and (from 0.40.0) `update-status.txt`
 4. Post one comment on hub task 559 saying you have taken over, with what step 3 showed. Use an agent name
@@ -38,15 +39,16 @@ the copy in the repo is newer.
 
 | What | Where |
 |---|---|
-| Game | `C:\Program Files (x86)\Steam\steamapps\common\Wobbly Life` (start it with Steam's **Play Crossplay** option) |
+| Game | `D:\SteamLibrary\steamapps\common\Wobbly Life` (moved from C: on Dec 19, 2026; start it with Steam's **Play Crossplay** option) |
 | Mods installed | `<game>\BepInEx\plugins\WobblyMods\` (4 DLLs, `models\furniture\` with 140 `.obj` files) |
 | Game log | `<game>\BepInEx\LogOutput.log` (rewritten at every game start) |
 | Mod settings | `<game>\BepInEx\config\wobblymods.housemenu.cfg` |
 | Hidden menu items | `<game>\BepInEx\config\WobblyMods.hidden-items-v2.txt` |
 | Saves (shared) | `G:\My Drive\WobblyLifeSaves\WobblyHouse\house1..3.txt` and `WobblyBuilds\build1..3.txt` (Google Drive for desktop; from 0.40.0 with `.bak1..3` backups) |
 | Saves (fallback) | `<game>\BepInEx\config\WobblyHouse\` and `WobblyBuilds\`, used only when `G:` can't be reached |
-| Repo | `C:\dev\personal-TedKelly561\wobbly-mods-main`, branch `ccr-f341f2cb-pr00zz` (job worktrees sit beside it as `wobbly-mods-job5xx`) |
-| Updater task | scheduled task **"Wobbly Mods Updater"** (at sign-in and hourly; does nothing while the game runs) |
+| Repo (sessions) | `C:\dev\personal-TedKelly561\wobbly-mods-main`, an ordinary checkout (job worktrees sit beside it as `wobbly-mods-job5xx`). Work on your own branch; only one session pushes to `ccr-f341f2cb-pr00zz` |
+| Repo (updater) | `C:\dev\wobbly-mods`, the updater's own clone on `ccr-f341f2cb-pr00zz`. **Nobody edits it** |
+| Updater task | scheduled task **"Wobbly Mods Updater"** (at sign-in and hourly; does nothing while the game runs). Runs `C:\dev\wobbly-mods\tools\Update-WobblyMods.ps1 -GameDir "D:\SteamLibrary\steamapps\common\Wobbly Life"`. Changing it needs an administrator window |
 | Updater log | `%LOCALAPPDATA%\WobblyMods\update.log` |
 | Updater result | `<game>\BepInEx\plugins\WobblyMods\update-status.txt` (from 0.40.0) |
 
@@ -64,11 +66,15 @@ to be installed without a task and Ted's yes: Scout (our read-only research mod)
 
 Three rules that are new in 0.40.0:
 - **A plain `dotnet build` does not install.** To install by hand on purpose, game closed:
-  `dotnet build HouseMenu\HouseMenu.csproj -c Release -p:DeployToGame=true`
+  `dotnet build HouseMenu\HouseMenu.csproj -c Release -p:DeployToGame=true -p:GameDir="D:\SteamLibrary\steamapps\common\Wobbly Life"`
+  (the project's default game folder is still the old C: one)
 - **The updater stops with `FAILED` if its copy of the repo has edits**: a changed tracked file, a new
-  `.cs`/`.csproj`/model file, or commits that are not on GitHub. Its copy is the folder you work in. So keep
-  that folder clean and on the branch, do your own edits in a worktree, and see hub task 560 (give the updater
-  its own clone; ask Ted first).
+  `.cs`/`.csproj`/model file, or commits that are not on GitHub. Since Dec 19, 2026 its copy is its own clone,
+  `C:\dev\wobbly-mods` (hub task 560), so edits in `wobbly-mods-main` no longer block updates. Never edit
+  `C:\dev\wobbly-mods`.
+- **Re-running the installer:** do it in an administrator PowerShell window, and always pass
+  `-RepoDir C:\dev\wobbly-mods -GameDir "D:\SteamLibrary\steamapps\common\Wobbly Life"`. Without `-GameDir` the task goes back to
+  the old C: path and fails every hour.
 - The first run after 0.40.0 arrives is still the old updater script; the run after that is the new one. If
   the new one logs `FAILED` with git text that looks harmless, post the lines: one of its fixes could only be
   run on PowerShell 7, and the task uses Windows PowerShell 5.1.
@@ -104,7 +110,7 @@ cloud PM reads that and ships fixes; you install them and retest.
 |---|---|---|
 | **559** | Test 28: house menu 0.40.0 | The live test list. Order: update, saves, jungle, tools, build mode, tunnel. Saves first: her houses matter most. |
 | 558 | Test 27: the jungle | Folded into 559 (see its last comment). |
-| **560** | Give the updater its own clone | Waiting on Ted's OK. |
+| 560 | Give the updater its own clone | Done Dec 19, 2026: own clone at `C:\dev\wobbly-mods`, game on D:. Docs updated afterwards. |
 | 527 | "Giant" and "Tiny" player size buttons | Needs a decompiler to find how the game sizes a Wobbly. Ask Ted before installing one. Decompiled code never goes in the repo. |
 | later | One catfish per train car | Ted said to do this one last. |
 | later | A run on a slower graphics card | Ted has not said which machine. Settings for it: `[Aquarium] JungleTrees` (default 60) and `[Aquarium] Instancing`. |

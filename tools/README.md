@@ -6,8 +6,11 @@ For a PC that plays Wobbly Life with Skylar's mods. Today that is one machine: t
 ## How ROADWS3 is set up
 
 - Scheduled task **Wobbly Mods Updater**: every hour and at sign-in, hidden.
-- The updater's copy of the mods: `C:\dev\personal-TedKelly561\wobbly-mods-main` (given to the installer with
-  `-RepoDir`). Sessions also work in that folder; see "Give the updater its own clone" below.
+- The updater's copy of the mods: its own clone, `C:\dev\wobbly-mods` (given to the installer with `-RepoDir`).
+  **Nobody edits that folder.** Sessions work in `C:\dev\personal-TedKelly561\wobbly-mods-main`, which is now an
+  ordinary checkout that the updater doesn't use (changed Dec 19, 2026, hub task 560).
+- The game: `D:\SteamLibrary\steamapps\common\Wobbly Life` (moved from the default
+  Steam folder on Dec 19, 2026). The task is given it with `-GameDir`.
 - Saves: `G:\My Drive\WobblyLifeSaves`.
 - Branch followed: `ccr-f341f2cb-pr00zz` (`main` is still the empty first commit).
 
@@ -16,18 +19,27 @@ For a PC that plays Wobbly Life with Skylar's mods. Today that is one machine: t
 Needs: Wobbly Life (Steam) with BepInEx 5 installed and run once, `git`, and the .NET SDK
 (`winget install Git.Git`, `winget install Microsoft.DotNet.SDK.8`), and GitHub access to the mods' repository.
 
-In a normal PowerShell window:
+In a PowerShell window **opened as administrator** (right-click PowerShell, "Run as administrator").
+Registering or changing the scheduled task needs it: in a normal window the installer and `Set-ScheduledTask`
+stop with "Access is denied".
 
 ```powershell
 # a clone that only the updater uses
 git clone -b ccr-f341f2cb-pr00zz https://github.com/TedKelly561/wobbly-mods.git C:\dev\wobbly-mods
-powershell -ExecutionPolicy Bypass -File C:\dev\wobbly-mods\tools\Install-WobblyUpdater.ps1 -RepoDir C:\dev\wobbly-mods
+powershell -ExecutionPolicy Bypass -File C:\dev\wobbly-mods\tools\Install-WobblyUpdater.ps1 -RepoDir C:\dev\wobbly-mods -GameDir "D:\SteamLibrary\steamapps\common\Wobbly Life"
 ```
+
+(The clone itself doesn't need administrator rights; if you make it in a normal window first, run only the
+installer line as administrator.)
 
 The installer registers the scheduled task, sets up the save folder, and installs the latest version now.
 
 - **`-RepoDir`** is where the updater's copy lives. The task remembers it, so give it every time you run the
   installer (without it the task is pointed at the default, `C:\dev\wobbly-mods`).
+- **`-GameDir`** is the Wobbly Life folder. The installer's default is still the old
+  `C:\Program Files (x86)\Steam\steamapps\common\Wobbly Life`, so on ROADWS3 always pass
+  `-GameDir "D:\SteamLibrary\steamapps\common\Wobbly Life"`. Leave it out and the task is pointed back at C: and fails
+  every hour with "BepInEx 5 is not installed in ...". The task remembers it too.
 - **`-Branch`** is the branch to follow; the task remembers that too.
 - **Saves:** a PC whose mod config already names a save folder **keeps it**. To set or move it, pass
   `-SaveFolder "G:\My Drive\WobblyLifeSaves"`. A PC with no save folder yet gets `%OneDrive%\WobblyLifeSaves`
@@ -67,8 +79,14 @@ also means **the family gets no updates until that folder is clean and on the fo
 that folder is ever switched to a branch without `tools\` (such as the empty `main`), the task has no script to
 run and fails without writing anything.
 
-To move ROADWS3 to its own clone: make one (first command above), then run the installer from it with
-`-RepoDir C:\dev\wobbly-mods`. The save folder is kept.
+ROADWS3 was moved to its own clone on Dec 19, 2026 (hub task 560): the scheduled task now runs
+`C:\dev\wobbly-mods\tools\Update-WobblyMods.ps1` with `-GameDir "D:\SteamLibrary\steamapps\common\Wobbly Life"`, and a run of
+the real task logged "mods at C:\dev\wobbly-mods" then "Up to date (2c188b0)". A copy of the task from before the
+change is in `%LOCALAPPDATA%\WobblyMods\task-before-2026-12-19.xml`. Do your work anywhere else (for example
+`wobbly-mods-main` or a worktree beside it), never in `C:\dev\wobbly-mods`.
+
+To do the same on another PC: make the clone (first command above), then run the installer from it, as
+administrator, with `-RepoDir C:\dev\wobbly-mods` and that PC's `-GameDir`. The save folder is kept.
 
 ## Installing by hand, on purpose
 
@@ -77,7 +95,7 @@ replaced the family's mods). To build and install deliberately, with the game cl
 
 ```powershell
 dotnet build HouseMenu/HouseMenu.csproj -c Release -p:DeployToGame=true
-# game somewhere else:  add  -p:GameDir="D:\Games\Wobbly Life"
+# on ROADWS3 the game is on D:, so add:  -p:GameDir="D:\SteamLibrary\steamapps\common\Wobbly Life"
 ```
 
 That copies the four DLLs and the models but does not touch `installed-commit.txt`, so the updater puts the

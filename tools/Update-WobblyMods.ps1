@@ -236,13 +236,13 @@ try {
         throw ("Copying the new mod files into the game failed, so the ones from before were put back. " + $why)
     }
 
-    # Model packs (models\**: .obj/.mtl furniture, .png surface pictures) go next to the plugin; only new or changed files are copied.
+    # Model packs (models\**: .obj/.mtl furniture, .png pictures, pack.txt settings) go next to the plugin; only new or changed files are copied.
     $modelsFrom = Join-Path $RepoDir "models"
     if (Test-Path -LiteralPath $modelsFrom) {
         $modelsRoot = (Get-Item -LiteralPath $modelsFrom).FullName
         $modelsTo = Join-Path $target "models"
         $modelFiles = Get-ChildItem -LiteralPath $modelsRoot -Recurse -File |
-            Where-Object { $_.Extension -eq ".obj" -or $_.Extension -eq ".mtl" -or $_.Extension -eq ".png" }
+            Where-Object { $_.Extension -eq ".obj" -or $_.Extension -eq ".mtl" -or $_.Extension -eq ".png" -or $_.Name -eq "pack.txt" }
         foreach ($f in $modelFiles) {
             $relative = $f.FullName.Substring($modelsRoot.Length).TrimStart('\', '/')
             $dest = Join-Path $modelsTo $relative

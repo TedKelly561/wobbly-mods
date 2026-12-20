@@ -96,7 +96,9 @@ namespace WobblyMods.HouseMenu
             {
                 // Same costume again keeps her color pick; the true original body color is kept across changes.
                 if (old.Id == id) keepFur = old.Fur;
-                if (old.Character != null) keepOriginal = old.OriginalColor;
+                // Always carried forward, even if her Wobbly respawned since: the new body may already wear the fur
+                // color, and reading it again would save the fur as her "original" color for good.
+                keepOriginal = old.OriginalColor;
                 RemoveParts(old);
                 Wearing.Remove(player);
             }
@@ -120,13 +122,25 @@ namespace WobblyMods.HouseMenu
             Worn worn;
             if (!Wearing.TryGetValue(player, out worn)) return "You aren't wearing a costume.";
             RemoveParts(worn);
-            if (worn.Character != null && worn.OriginalColor != null)
+            // After a respawn the costume's Wobbly is gone, but the new one may still have the fur color and hidden
+            // face: put both back on whichever Wobbly she has now.
+            object customize = worn.Character != null ? worn.Customize : CurrentCustomize(player);
+            if (customize != null)
             {
-                SetBodyColor(worn.Customize, (Color)worn.OriginalColor);
+                if (worn.OriginalColor is Color) SetBodyColor(customize, (Color)worn.OriginalColor);
+                SetFaceHidden(customize, false);
             }
-            if (worn.Character != null) SetFaceHidden(worn.Customize, false);
             Wearing.Remove(player);
             return "Costume off.";
+        }
+
+        /// <summary>That player's current Wobbly's customize component, or null.</summary>
+        private static object CurrentCustomize(int player)
+        {
+            List<object> locals = GameReflection.LocalPlayerControllers();
+            if (player < 0 || player >= locals.Count) return null;
+            object character = GameReflection.Call(locals[player], "GetPlayerCharacter") ?? GameReflection.Get(locals[player], "playerCharacter");
+            return GameReflection.Call(character, "GetPlayerCharacterCustomize");
         }
 
         /// <summary>Skylar picks the fur color (bunny: "she picks").</summary>

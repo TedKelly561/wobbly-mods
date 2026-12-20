@@ -30,7 +30,14 @@ namespace WobblyMods.HouseMenu
 
             try
             {
-                _shared = Environment.ExpandEnvironmentVariables(configured.Trim());
+                string expanded = Environment.ExpandEnvironmentVariables(configured.Trim());
+                // An unset variable stays as literal text ("%OneDrive%\..."), which CreateDirectory would happily make
+                // as a folder inside the game folder: saves would look fine but never reach the other PC.
+                if (expanded.IndexOf('%') >= 0 || !Path.IsPathRooted(expanded))
+                {
+                    throw new IOException("it doesn't name a full folder path (is the cloud drive set up on this PC?)");
+                }
+                _shared = expanded;
             }
             catch (Exception e)
             {

@@ -228,7 +228,11 @@ namespace WobblyMods.HouseMenu.Tanks
             var holder = new GameObject(model.name.Replace("(Clone)", "").Trim());
             holder.transform.SetParent(root, false);
             holder.transform.localPosition = localPos;
-            holder.transform.localRotation = Quaternion.Euler(0, (float)rng.NextDouble() * 360f, 0);
+            float yaw = (float)rng.NextDouble() * 360f;
+            // Measured unturned (world-aligned), then turned: Unity's bounds are world-axis boxes, so a fish measured
+            // at 45 degrees (or in a building turned to face the player) looked shorter than it is and came out up to
+            // 1.3 times too big.
+            holder.transform.rotation = Quaternion.identity;
 
             model.transform.SetParent(holder.transform, false);
             model.transform.localPosition = Vector3.zero;
@@ -249,6 +253,7 @@ namespace WobblyMods.HouseMenu.Tanks
                     model.transform.position -= new Vector3(0, bottom, 0);
                 }
             }
+            holder.transform.localRotation = Quaternion.Euler(0, yaw, 0);
             return holder;
         }
 

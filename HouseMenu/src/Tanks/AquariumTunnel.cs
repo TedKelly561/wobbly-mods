@@ -84,7 +84,9 @@ namespace WobblyMods.HouseMenu.Tanks
                 {
                     FishTank.Box(t, "end wall", new Vector3(x * (Radius + sideWidth / 2f + 0.1f), Height / 2f, z), new Vector3(sideWidth - 0.2f, Height, 0.3f), stone, true);
                 }
-                FishTank.Box(t, "end wall top", new Vector3(0f, (Height + Radius) / 2f + 0.15f, z), new Vector3(Radius * 2f + 0.4f, Height - Radius - 0.3f, 0.3f), stone, true);
+                // Starts at Radius + 0.15, just inside the doorway arch's outer edge (Radius + 0.2), so there's no
+                // see-through slit over the doorway (it used to start at Radius + 0.3).
+                FishTank.Box(t, "end wall top", new Vector3(0f, (Height + Radius + 0.15f) / 2f, z), new Vector3(Radius * 2f + 0.4f, Height - Radius - 0.15f, 0.3f), stone, true);
                 var portal = new GameObject("doorway arch");
                 portal.transform.SetParent(t, false);
                 portal.transform.localPosition = new Vector3(0f, 0f, z);

@@ -1036,7 +1036,14 @@ namespace WobblyMods.HouseMenu.Tanks
             // Two lights in the same place turning opposite ways: where their patterns cross, the bright spots
             // slide and flicker like real light through water. Test 26: one faint light was "hard to tell". A
             // spotlight is much weaker at the floor than its number suggests (it fades with distance), so these
-            // are several times brighter than before, with a longer reach.
+            // are several times brighter than before.
+            // Reach: 0.38.1 used FH * 1.9 = 15.2 m, which (with no shadows) also lit the storey below through its
+            // ceiling, F4's ripples brightening the dark F3. The reach is back to FH + 2 (stops in the top of the room
+            // below, where only ceilings face it), and the light is turned up to give the floor the same brightness.
+            if (RippleStrength <= 0f) return; // "0 = off" now makes no lights at all (they cost frame rate)
+            float toFloor = at.y - Mathf.Floor(at.y / FH) * FH;
+            float range = FH + 2f;
+            float sameAsBefore = Attenuation(toFloor, FH * 1.9f) / Attenuation(toFloor, range);
             for (int layer = 0; layer < 2; layer++)
             {
                 var go = new GameObject("ripple light");
@@ -1045,15 +1052,22 @@ namespace WobblyMods.HouseMenu.Tanks
                 Light light = go.AddComponent<Light>();
                 light.type = LightType.Spot;
                 light.spotAngle = 130f;
-                light.range = FH * 1.9f;
+                light.range = range;
                 light.color = color;
-                light.intensity = intensity * RippleStrength * (layer == 0 ? 1f : 0.75f);
+                light.intensity = intensity * sameAsBefore * RippleStrength * (layer == 0 ? 1f : 0.75f);
                 light.shadows = LightShadows.None;
                 light.cookie = CausticCookie();
                 light.renderMode = LightRenderMode.ForcePixel;
                 RippleLight ripple = go.AddComponent<RippleLight>();
                 ripple.Speed = (layer == 0 ? 1f : -1f) * (7f + (Mathf.Abs(at.x * 7f + at.z * 3f) % 5f));
             }
+        }
+
+        /// <summary>Unity's built-in light falloff at distance d for a light of that range (about 1 / (1 + 25 (d/range)^2)).</summary>
+        private static float Attenuation(float d, float range)
+        {
+            float x = Mathf.Clamp01(d / Mathf.Max(0.01f, range));
+            return 1f / (1f + 25f * x * x);
         }
 
         /// <summary>How many rainforest giants grow on the top floor (config [Aquarium] JungleTrees; fewer for a slow graphics card).</summary>
@@ -1174,9 +1188,15 @@ namespace WobblyMods.HouseMenu.Tanks
                 {
                     float size = sizes != null ? sizes[i] : 0.6f + (float)rng.NextDouble() * 0.5f;
                     float room = Mathf.Max(0.4f, _d / 2f - 0.5f - size * 0.5f);
-                    Animal(_t, names[i], size,
-                           new Vector3(((float)rng.NextDouble() - 0.5f) * _w * 0.3f, Floor + 0.8f + (float)rng.NextDouble() * Mathf.Max(0.5f, _h - 2.2f), 0f),
-                           _w * (0.2f + (float)rng.NextDouble() * 0.22f), room * (0.5f + (float)rng.NextDouble() * 0.5f),
+                    // Same random draws in the same order as before (so the rest of the tank is unchanged), but the
+                    // loop is kept inside the end walls: with the middle up to 15% off-centre and the loop up to 42% of
+                    // the width, about one fish in seven used to swim through a tank end.
+                    float cx = ((float)rng.NextDouble() - 0.5f) * _w * 0.3f;
+                    float cy = Floor + 0.8f + (float)rng.NextDouble() * Mathf.Max(0.5f, _h - 2.2f);
+                    float rx = _w * (0.2f + (float)rng.NextDouble() * 0.22f);
+                    float rz = room * (0.5f + (float)rng.NextDouble() * 0.5f);
+                    rx = Mathf.Max(0.4f, Mathf.Min(rx, _w / 2f - 0.3f - Mathf.Abs(cx) - size * 0.5f));
+                    Animal(_t, names[i], size, new Vector3(cx, cy, 0f), rx, rz,
                            (rng.Next(2) == 0 ? 1f : -1f) * pace * (0.7f + (float)rng.NextDouble() * 0.6f), 0.15f + (float)rng.NextDouble() * 0.2f, rng, _swims);
                 }
             }
@@ -1467,6 +1487,17 @@ namespace WobblyMods.HouseMenu.Tanks
                 Vector3 wantCenter = comes ? Interior.ClosestPoint(target.Value + ring) : _centers[i];
                 float wantX = comes ? Mathf.Max(0.6f, _rx[i] * KeepLoop) : _rx[i];
                 float wantZ = comes ? Mathf.Max(0.6f, _rz[i] * KeepLoop) : _rz[i];
+                if (comes)
+                {
+                    // The whole loop stays inside, not just its middle: clamp by the loop's own size on each side.
+                    // Before, a gathered fish near a tank end swam up to 6 m out through the glass (the open ocean's
+                    // loops are 7.6 m), and the river's redtails passed through the river glass.
+                    Vector3 ext = Interior.extents;
+                    wantX = Mathf.Min(wantX, ext.x);
+                    wantZ = Mathf.Min(wantZ, ext.z);
+                    wantCenter.x = Mathf.Clamp(wantCenter.x, Interior.min.x + wantX, Interior.max.x - wantX);
+                    wantCenter.z = Mathf.Clamp(wantCenter.z, Interior.min.z + wantZ, Interior.max.z - wantZ);
+                }
                 // A gathered fish must not swim through the dry tunnel and the visitor in it: if its loop would
                 // reach over the tunnel, it circles above the glass arch instead (still in plain view from inside).
                 if (comes && TunnelRadius > 0f && Mathf.Abs(wantCenter.x) - wantX < TunnelRadius + 0.8f)
@@ -1550,9 +1581,10 @@ namespace WobblyMods.HouseMenu.Tanks
         public Transform Building;
         public float Rise = 8f;
         private readonly Dictionary<Rigidbody, float> _recent = new Dictionary<Rigidbody, float>();
-        private readonly List<Rigidbody> _flying = new List<Rigidbody>();
-        private Vector3 _throw;
-        private float _pushUntil;
+        // Each body's own throw and how long it's held: two Wobblies stepping on together each get their full throw
+        // (one shared list used to cut the first one's push short when the second arrived).
+        private readonly Dictionary<Rigidbody, KeyValuePair<Vector3, float>> _flying = new Dictionary<Rigidbody, KeyValuePair<Vector3, float>>();
+        private readonly List<Rigidbody> _landed = new List<Rigidbody>();
 
         private void OnTriggerEnter(Collider other)
         {
@@ -1569,27 +1601,28 @@ namespace WobblyMods.HouseMenu.Tanks
             float timeToFloor = (up - Mathf.Sqrt(Mathf.Max(0f, up * up - 2f * g * Rise))) / g;
             float sideways = 2.2f / Mathf.Max(0.1f, timeToFloor);
             Vector3 toMiddle = Building != null ? Building.TransformDirection(Vector3.right) : Vector3.right;
-            _throw = Vector3.up * up + toMiddle * sideways;
-            _flying.Clear();
-            _flying.AddRange(bodies);
-            _pushUntil = Time.time + 0.1f; // held for a few steps, in case the game's own movement fights the first one
-            Throw();
+            Vector3 throwVelocity = Vector3.up * up + toMiddle * sideways;
+            // Held for a few steps, in case the game's own movement fights the first one.
+            var held = new KeyValuePair<Vector3, float>(throwVelocity, Time.time + 0.1f);
+            foreach (Rigidbody body in bodies)
+            {
+                if (body == null) continue;
+                _flying[body] = held;
+                if (!body.isKinematic) body.velocity = throwVelocity;
+            }
             FmodSounds.TryPlay(MenuSound.Pop);
         }
 
         private void FixedUpdate()
         {
             if (_flying.Count == 0) return;
-            if (Time.time > _pushUntil) { _flying.Clear(); return; }
-            Throw();
-        }
-
-        private void Throw()
-        {
-            foreach (Rigidbody body in _flying)
+            _landed.Clear();
+            foreach (KeyValuePair<Rigidbody, KeyValuePair<Vector3, float>> pair in _flying)
             {
-                if (body != null && !body.isKinematic) body.velocity = _throw;
+                if (pair.Key == null || Time.time > pair.Value.Value) { _landed.Add(pair.Key); continue; }
+                if (!pair.Key.isKinematic) pair.Key.velocity = pair.Value.Key;
             }
+            foreach (Rigidbody body in _landed) _flying.Remove(body);
         }
     }
 

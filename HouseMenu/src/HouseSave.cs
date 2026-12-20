@@ -233,6 +233,9 @@ namespace WobblyMods.HouseMenu
                         {
                             Plugin.Log.LogWarning("House " + slot + ": " + s.Id + " is back, but its size or color couldn't be set: " + e.Message);
                         }
+                        // Each thing put back can be undone, so Undo and Reset house clear a loaded house like any
+                        // other (before, a loaded house had no undo entries, and nothing in the menu could remove it).
+                        undo.Push("loaded " + s.Id, () => ObjectEdits.Remove(placed));
                     });
                     started++;
                 }

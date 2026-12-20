@@ -55,14 +55,34 @@ namespace WobblyMods.Core
             return entry.Description ?? string.Empty;
         }
 
-        /// <summary>Reverts every recorded change, newest first. Returns how many were undone.</summary>
+        /// <summary>
+        /// Raised when a revert throws during <see cref="UndoAll"/>. Reset keeps going with the rest, so one thing the
+        /// game already removed (or that can't be put back) doesn't leave the rest of the house un-reset.
+        /// </summary>
+        public event Action<string, Exception> RevertFailed;
+
+        /// <summary>
+        /// Reverts every recorded change, newest first, carrying on past any that fail (see <see cref="RevertFailed"/>).
+        /// Returns how many were undone, failures included.
+        /// </summary>
         public int UndoAll()
         {
             int count = 0;
             while (_entries.Count > 0)
             {
-                UndoLast();
+                int last = _entries.Count - 1;
+                Entry entry = _entries[last];
+                _entries.RemoveAt(last);
                 count++;
+                try
+                {
+                    entry.Revert();
+                }
+                catch (Exception e)
+                {
+                    Action<string, Exception> handler = RevertFailed;
+                    if (handler != null) handler(entry.Description, e);
+                }
             }
             return count;
         }

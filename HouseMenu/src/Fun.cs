@@ -67,8 +67,8 @@ namespace WobblyMods.HouseMenu
                                        : "Paint brush! Tap RB to paint. Pick it again to put it away.";
         }
 
-        /// <summary>RB was tapped with a tool out. Always returns a message (it is logged).</summary>
-        public static string Fire(int player)
+        /// <summary>RB was tapped with a tool out. Always returns a message (it is logged). undo: that player's own.</summary>
+        public static string Fire(int player, Core.UndoStack undo)
         {
             string said;
             if (Tools[player & 7] == Tool.None) return "no tool";
@@ -78,7 +78,7 @@ namespace WobblyMods.HouseMenu
             else switch (Tools[player & 7])
             {
                 case Tool.Bubble: said = BubbleGun(player); break;
-                case Tool.Paint: said = Paint(player); break;
+                case Tool.Paint: said = Paint(player, undo); break;
                 case Tool.Copy: said = WorldCopy.Copy(player); break;
                 default: return "no tool";
             }
@@ -109,7 +109,7 @@ namespace WobblyMods.HouseMenu
         /// color. (Setting the color on the game's own materials changed nothing on screen in test 2026-11-22: its
         /// shaders don't use the usual color properties.) The plain color replaces any texture.
         /// </summary>
-        public static string Paint(int player)
+        public static string Paint(int player, Core.UndoStack undo)
         {
             try
             {
@@ -156,12 +156,15 @@ namespace WobblyMods.HouseMenu
                 Material paint = PaintMaterial(color);
                 int painted = 0;
                 string shader = "";
+                // What each part looked like before, so Undo puts the paint back (project rule: every change undoable).
+                var before = new List<KeyValuePair<Renderer, Material[]>>();
                 foreach (Renderer r in renderers)
                 {
                     if (r is ParticleSystemRenderer || !r.enabled) continue;
                     if (character != null && r.GetComponentInParent(character) != hitWobbly) continue;
                     Material[] old = r.sharedMaterials;
                     if (old.Length == 0) continue;
+                    before.Add(new KeyValuePair<Renderer, Material[]>(r, old));
                     var now = new Material[old.Length];
                     for (int i = 0; i < old.Length; i++)
                     {
@@ -173,7 +176,21 @@ namespace WobblyMods.HouseMenu
                     }
                     r.sharedMaterials = now;
                 }
-                if (painted > 0) PaintIndex[player & 7]++;
+                if (painted > 0)
+                {
+                    PaintIndex[player & 7]++;
+                    if (undo != null)
+                    {
+                        string name = root.name;
+                        undo.Push("painted " + name, () =>
+                        {
+                            foreach (KeyValuePair<Renderer, Material[]> b in before)
+                            {
+                                if (b.Key != null) b.Key.sharedMaterials = b.Value;
+                            }
+                        });
+                    }
+                }
                 return Said(player, "paint", (painted > 0 ? "painted " : "could NOT paint ") + root.name + ": " + painted +
                             " materials swapped (was shader '" + shader + "'; " + how + ")");
             }

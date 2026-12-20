@@ -68,6 +68,13 @@ namespace WobblyMods.HouseMenu
         /// <summary>True on the one frame LB (the quick-undo button) has been held alone for about a second.</summary>
         public bool QuickUndoHeld { get; private set; }
 
+        /// <summary>
+        /// True while A, B or the menu combo is held down. When a menu closes, the game's controls stay paused until
+        /// these are let go, so the press that closed the menu (A on "Bubble gun", B on the first page) doesn't also
+        /// make her jump or grab.
+        /// </summary>
+        public bool MenuButtonsHeld { get; private set; }
+
         private float _undoHeldSince = -1f;
         private bool _undoHoldFired;
         private bool _toggleFired;              // already toggled during this hold
@@ -117,6 +124,7 @@ namespace WobblyMods.HouseMenu
                 // their last value, so a tap that finished on the last good frame would count again on every
                 // frame until the controller came back (a bubble gun firing by itself).
                 _heldDirection = -1;
+                MenuButtonsHeld = false;
                 QuickPlaceTapped = false;
                 QuickUndoTapped = false;
                 QuickUndoHeld = false;
@@ -133,6 +141,7 @@ namespace WobblyMods.HouseMenu
 
             if (ButtonDown(player, _select)) _pressed.Add(MenuAction.Select);
             if (ButtonDown(player, _back)) _pressed.Add(MenuAction.Back);
+            MenuButtonsHeld = ButtonHeld(player, _select) || ButtonHeld(player, _back) || AnyChoiceHeld(player, _toggle);
             UpdateToggle(player);
 
             // Quick taps for build mode. Holding both bumpers (the menu combo) cancels both taps.

@@ -18,10 +18,13 @@
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File tools\deck\Pack-WobblyDeck.ps1
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File tools\deck\Pack-WobblyDeck.ps1 -GameDir "E:\Games\Wobbly Life"
 #>
 [CmdletBinding()]
 param(
-    [string]$GameDir = "C:\Program Files (x86)\Steam\steamapps\common\Wobbly Life",
+    # The game folder. Default: the first of these that exists (the game moved to D: on ROADWS3 on Dec 19).
+    [string]$GameDir = "",
     # Where the zip goes. Default: "G:\My Drive\WobblyDeck" when Google Drive is there, else the Desktop.
     [string]$OutDir = ""
 )
@@ -29,6 +32,14 @@ param(
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+if (-not $GameDir) {
+    foreach ($try in @("D:\SteamLibrary\steamapps\common\Wobbly Life",
+                       "C:\Program Files (x86)\Steam\steamapps\common\Wobbly Life")) {
+        if (Test-Path -LiteralPath (Join-Path $try "BepInEx")) { $GameDir = $try; break }
+    }
+    if (-not $GameDir) { throw "Wobbly Life with BepInEx not found on D:\SteamLibrary or C:. Pass -GameDir." }
+}
 
 $plugin = Join-Path $GameDir "BepInEx\plugins\WobblyMods"
 $core = Join-Path $GameDir "BepInEx\core"

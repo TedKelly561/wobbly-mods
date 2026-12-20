@@ -23,10 +23,23 @@ namespace WobblyMods.Core.Shapes
         public ShapeMesh Mesh;
         public Rgb Color;
 
+        /// <summary>
+        /// What the part is made of (a Surfaces name such as "wood" or "fabric"), or null for plain colour.
+        /// The game side wraps that surface's texture around the part, tinted by Color.
+        /// </summary>
+        public string Surface;
+
         public ColoredMesh(ShapeMesh mesh, Rgb color)
         {
             Mesh = mesh;
             Color = color;
+        }
+
+        public ColoredMesh(ShapeMesh mesh, Rgb color, string surface)
+        {
+            Mesh = mesh;
+            Color = color;
+            Surface = surface;
         }
     }
 

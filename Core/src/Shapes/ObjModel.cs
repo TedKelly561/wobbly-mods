@@ -83,7 +83,7 @@ namespace WobblyMods.Core.Shapes
             {
                 if (meshes[name].Triangles.Count == 0) continue;
                 Rgb color;
-                parts.Add(new ColoredMesh(meshes[name], colors.TryGetValue(name, out color) ? color : fallback));
+                parts.Add(new ColoredMesh(meshes[name], colors.TryGetValue(name, out color) ? color : fallback, Surfaces.ForMaterial(name)));
             }
             return parts;
         }

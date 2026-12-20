@@ -11,6 +11,7 @@ namespace WobblyMods.HouseMenu
     ///
     /// Why: BepInEx replaces LogOutput.log every time the game starts, so a test's lines were gone once the game was
     /// started again (test 26 lost the first aquarium's "Fish tank: couldn't load" lines this way).
+    /// Steam and Epic sign-in tickets the game logs at startup are replaced with "[removed]" (Core LogScrub, task 612).
     /// Never throws: if the folder can't be written, the game just runs without the copy.
     /// </summary>
     internal sealed class DiskLog : ILogListener
@@ -76,7 +77,9 @@ namespace WobblyMods.HouseMenu
                 try
                 {
                     string source = eventArgs.Source != null ? eventArgs.Source.SourceName : "?";
-                    _writer.WriteLine(DateTime.Now.ToString("HH:mm:ss") + " [" + eventArgs.Level.ToString().PadRight(7) + ":" + source + "] " + eventArgs.Data);
+                    // the game logs its Steam sign-in ticket at startup: never copy it to disk (task 612)
+                    string message = WobblyMods.Core.LogScrub.Clean(eventArgs.Data != null ? eventArgs.Data.ToString() : "");
+                    _writer.WriteLine(DateTime.Now.ToString("HH:mm:ss") + " [" + eventArgs.Level.ToString().PadRight(7) + ":" + source + "] " + message);
                 }
                 catch (Exception)
                 {

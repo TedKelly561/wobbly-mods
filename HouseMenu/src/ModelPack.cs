@@ -160,7 +160,7 @@ namespace WobblyMods.HouseMenu
         {
             var pack = new Pack();
             string file = Path.Combine(folder, "pack.txt");
-            if (!File.Exists(file)) return pack;
+            if (!File.Exists(file)) return BuiltInPack(Path.GetFileName(folder));
             foreach (string raw in File.ReadAllLines(file))
             {
                 string line = raw.Trim();
@@ -180,6 +180,22 @@ namespace WobblyMods.HouseMenu
                 }
             }
             return pack;
+        }
+
+        /// <summary>
+        /// The settings of the packs that ship with the mod, for when pack.txt didn't arrive (an updater from before
+        /// 0.41.0 copies only .obj and .mtl files on its first run). Keep in step with each folder's pack.txt.
+        /// </summary>
+        private static Pack BuiltInPack(string folderName)
+        {
+            switch ((folderName ?? "").ToLowerInvariant())
+            {
+                case "kaykit": return new Pack { Scale = 0.375f, FrontPlusZ = true };
+                case "kaykit-kitchen": return new Pack { Scale = 0.375f, FrontPlusZ = true, Room = "Kitchen" };
+                case "toy-cars": return new Pack { Scale = 0.57f, Room = "Kids' room" };
+                case "dinosaurs": return new Pack { Scale = 0.02f, FrontPlusZ = true, Room = "Kids' room", Surface = "scales" };
+                default: return new Pack();
+            }
         }
 
         private static Pack PackFor(string objPath)

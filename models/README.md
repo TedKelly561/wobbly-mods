@@ -5,8 +5,15 @@ The updater (or a build with `-p:DeployToGame=true`) copies the `.obj` and `.mtl
 automatically: the name gives the label ("kitchenFridge" becomes "kitchen fridge") and the room page
 (Kitchen, Bathroom, Bedroom, Living room, Kids' room, Garden, or More).
 
+Each subfolder of `models/furniture/` is another pack, with its own ids (`m-<folder>-<name>`) and an optional `pack.txt`:
+`scale = 0.375` (size compared with the Kenney pack), `front = +z` (models face +Z instead of -Z), `room = Kitchen` (one room page for
+the whole pack). A material with a `map_Kd` picture keeps the model's own texture coordinates; the picture must sit in the same folder.
+The Kenney pieces' plain colours get the surface pictures from `models/textures/`.
+
 Only add models whose licence allows it, and record the pack, author and licence below.
 
 | Pack | Author | Licence | Source | Added |
 |---|---|---|---|---|
+| KayKit Furniture Bits 1.0 (53 models, `furniture/kaykit/`, one colour-atlas texture) | Kay Lousberg (www.kaylousberg.com) | CC0 1.0 | https://github.com/KayKit-Game-Assets/KayKit-Furniture-Bits-1.0 | 2026-12-20 |
+| KayKit Restaurant Bits 1.0 (42 kitchen pieces, `furniture/kaykit-kitchen/`; fridge and oven doors merged in with `tools/art/merge_obj.py`) | Kay Lousberg | CC0 1.0 | https://github.com/KayKit-Game-Assets/KayKit-Restaurant-Bits-1.0 | 2026-12-20 |
 | Furniture Kit 2.0 (140 models, OBJ + MTL only; no textures needed) | Kenney (www.kenney.nl) | CC0 1.0 (Creative Commons Zero) | https://kenney.nl/assets/furniture-kit (kenney_furniture-kit.zip, SHA-256 e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0) | 2026-11-20 |

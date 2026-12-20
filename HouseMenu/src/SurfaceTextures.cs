@@ -7,7 +7,8 @@ using WobblyMods.Core.Shapes;
 namespace WobblyMods.HouseMenu
 {
     /// <summary>
-    /// The surface pictures (wood grain, fabric, fur, ...) for our own models, read from
+    /// The surface pictures (wood grain, fabric, fur, ...) for our own models, and the model packs' own pictures
+    /// (the KayKit colour atlases). Surface pictures are read from
     /// plugins\WobblyMods\models\textures\&lt;surface&gt;.png (Core Surfaces lists the names). Each is loaded once.
     /// If a picture is missing or can't be read, that surface stays plain colour and nothing else changes.
     /// </summary>
@@ -24,10 +25,21 @@ namespace WobblyMods.HouseMenu
         public static Texture2D Get(string surface)
         {
             if (!Surfaces.IsKnown(surface)) return null;
+            return Load(surface, Path.Combine(Folder, surface + ".png"));
+        }
+
+        /// <summary>A model's own picture (full path, from ModelPack), or null if it can't be read.</summary>
+        public static Texture2D GetFile(string path)
+        {
+            return string.IsNullOrEmpty(path) ? null : Load("file:" + path, path);
+        }
+
+        private static Texture2D Load(string key, string path)
+        {
+            string surface = Path.GetFileNameWithoutExtension(path);
             Texture2D tex;
-            if (Loaded.TryGetValue(surface, out tex)) return tex;
+            if (Loaded.TryGetValue(key, out tex)) return tex;
             tex = null;
-            string path = Path.Combine(Folder, surface + ".png");
             try
             {
                 if (File.Exists(path))
@@ -54,7 +66,7 @@ namespace WobblyMods.HouseMenu
                 Plugin.Log.LogWarning("Surface " + surface + ": reading " + path + " failed (" + e.Message + "); plain colour instead.");
                 tex = null;
             }
-            Loaded[surface] = tex;
+            Loaded[key] = tex;
             return tex;
         }
 

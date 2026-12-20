@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using WobblyMods.Core.Shapes;
 using Xunit;
@@ -78,5 +79,70 @@ public class SurfacesTests
             }
             Assert.True(any, id + " has no textured part");
         }
+    }
+}
+
+public class ObjTextureTests
+{
+    private const string Obj =
+        "mtllib a.mtl\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvt 0.1 0.2\nvt 0.3 0.4\nvt 0.5 0.6\nvt 0.7 0.8\n" +
+        "vn 0 0 1\nusemtl atlas\nf 1/1/1 2/2/1 3/3/1 4/4/1\n";
+    private const string Mtl = "newmtl atlas\nKd 1 1 1\nmap_Kd pics/atlas.png\n";
+
+    [Fact]
+    public void TexturedMaterialKeepsItsUvsAndPicture()
+    {
+        List<ColoredMesh> parts = ObjModel.Parse(Obj, Mtl, new Rgb(1, 1, 1));
+        Assert.Single(parts);
+        ColoredMesh p = parts[0];
+        Assert.Equal("pics/atlas.png", p.Texture);
+        Assert.Null(p.Surface);
+        Assert.Equal(p.Mesh.Vertices.Count * 2, p.Uvs.Length);
+        // First triangle is (1, 3, 2) after the handedness flip: uvs of corners 1, 3, 2.
+        Assert.Equal(0.1f, p.Uvs[0], 4); Assert.Equal(0.2f, p.Uvs[1], 4);
+        Assert.Equal(0.5f, p.Uvs[2], 4); Assert.Equal(0.6f, p.Uvs[3], 4);
+        Assert.Equal(0.3f, p.Uvs[4], 4); Assert.Equal(0.4f, p.Uvs[5], 4);
+        // The file's normal is used, with X negated (0 0 1 stays 0 0 1).
+        Assert.Equal(1f, p.Mesh.Normals[0].Z, 4);
+    }
+
+    [Theory]
+    [InlineData("map_Kd ../secret.png")]
+    [InlineData("map_Kd C:/x.png")]
+    [InlineData("map_Kd /etc/x.png")]
+    public void PicturesOutsideTheFolderAreRefused(string line)
+    {
+        Assert.Empty(ObjModel.ParseTextures("newmtl a\n" + line + "\n"));
+    }
+
+    [Fact]
+    public void PlainMaterialsHaveNoUvs()
+    {
+        List<ColoredMesh> parts = ObjModel.Parse(Obj.Replace("usemtl atlas", "usemtl wood"), "newmtl wood\nKd 1 0 0\n", new Rgb(1, 1, 1));
+        Assert.Null(parts[0].Texture);
+        Assert.Null(parts[0].Uvs);
+        Assert.Equal("wood", parts[0].Surface);
+    }
+
+    [Fact]
+    public void EveryPackModelInTheRepoReads()
+    {
+        string root = System.IO.Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "models", "furniture");
+        int count = 0;
+        foreach (string obj in System.IO.Directory.GetFiles(root, "*.obj", System.IO.SearchOption.AllDirectories))
+        {
+            string mtlPath = System.IO.Path.ChangeExtension(obj, ".mtl");
+            string mtl = System.IO.File.Exists(mtlPath) ? System.IO.File.ReadAllText(mtlPath) : null;
+            List<ColoredMesh> parts = ObjModel.Parse(System.IO.File.ReadAllText(obj), mtl, new Rgb(1, 1, 1));
+            Assert.True(parts.Count > 0, obj);
+            foreach (ColoredMesh p in parts)
+            {
+                if (p.Texture == null) continue;
+                Assert.Equal(p.Mesh.Vertices.Count * 2, p.Uvs.Length);
+                Assert.True(System.IO.File.Exists(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(obj), p.Texture)), obj + " " + p.Texture);
+            }
+            count++;
+        }
+        Assert.True(count >= 140 + 53 + 40, "only " + count + " models");
     }
 }

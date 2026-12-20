@@ -29,6 +29,13 @@ namespace WobblyMods.Core.Shapes
         /// </summary>
         public string Surface;
 
+        /// <summary>
+        /// The model's own picture (a .mtl map_Kd file name, relative to the model's folder), or null. When set,
+        /// Uvs holds two floats (u, v) per vertex of Mesh, and Surface is not used.
+        /// </summary>
+        public string Texture;
+        public float[] Uvs;
+
         public ColoredMesh(ShapeMesh mesh, Rgb color)
         {
             Mesh = mesh;

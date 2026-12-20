@@ -1,0 +1,4 @@
+# KayKit Restaurant Bits 1.0 by Kay Lousberg (CC0), kitchen pieces. Fridge and oven doors merged in (tools/art/merge_obj.py).
+scale = 0.375
+front = +z
+room = Kitchen

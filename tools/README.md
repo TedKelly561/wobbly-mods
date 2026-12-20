@@ -1,87 +1,102 @@
-# Automatic mod updates (and shared saves)
+# Mod updates (and shared saves)
 
 For a PC that plays Wobbly Life with Skylar's mods. Today that is one machine: the laptop **ROADWS3**.
 (The Legion, ROADWS2, is gone. REMOTEWS2 is being moved to a relative's house and is not the play machine.)
 
-## How ROADWS3 is set up
+## How updates work now (since the Dec 20, 2026 security check)
 
-- Scheduled task **Wobbly Mods Updater**: every hour and at sign-in, hidden.
-- The updater's copy of the mods: `C:\dev\personal-TedKelly561\wobbly-mods-main` (given to the installer with
-  `-RepoDir`). Sessions also work in that folder; see "Give the updater its own clone" below.
-- Saves: `G:\My Drive\WobblyLifeSaves`.
-- Branch followed: `ccr-f341f2cb-pr00zz` (`main` is still the empty first commit).
+Nothing from GitHub reaches the game until a person approves that exact version **on the PC**.
 
-## One-time setup (per PC)
+1. Changes arrive as pull requests and are merged into **`main`**.
+2. On the PC, you run **`Approve-WobblyUpdate.ps1`**. It shows the commits and files that would change (files that
+   run code during the build or on the PC are listed separately, under LOOK CLOSELY) and asks you to type `yes`.
+   It writes that commit id to `%LOCALAPPDATA%\WobblyMods\approved-commit.txt`.
+3. The scheduled task **Wobbly Mods Updater** (hourly and at sign-in, hidden, as you, without admin rights) installs
+   only that commit, and only if it is on GitHub's `main`.
 
-Needs: Wobbly Life (Steam) with BepInEx 5 installed and run once, `git`, and the .NET SDK
-(`winget install Git.Git`, `winget install Microsoft.DotNet.SDK.8`), and GitHub access to the mods' repository.
-
-In a normal PowerShell window:
+Why: the old updater built and installed whatever was at the tip of the followed branch every hour, and updated
+itself from the same pull. Anyone or anything that could push to that branch (including AI sessions using the
+GitHub token) could run code on the PC. GitHub can't tell Ted from a session acting as Ted, so the approval lives
+on the PC.
 
 ```powershell
-# a clone that only the updater uses
-git clone -b ccr-f341f2cb-pr00zz https://github.com/TedKelly561/wobbly-mods.git C:\dev\wobbly-mods
-powershell -ExecutionPolicy Bypass -File C:\dev\wobbly-mods\tools\Install-WobblyUpdater.ps1 -RepoDir C:\dev\wobbly-mods
+# approve the newest version on main (normal window, no admin)
+powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\WobblyMods\updater\Approve-WobblyUpdate.ps1"
+# install it right away instead of waiting for the hourly run (game closed)
+Start-ScheduledTask -TaskName "Wobbly Mods Updater"
+# put back an earlier version (the last 3 are kept)
+powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\WobblyMods\updater\Restore-WobblyMods.ps1"
 ```
 
-The installer registers the scheduled task, sets up the save folder, and installs the latest version now.
+## Where things are
 
-- **`-RepoDir`** is where the updater's copy lives. The task remembers it, so give it every time you run the
-  installer (without it the task is pointed at the default, `C:\dev\wobbly-mods`).
-- **`-Branch`** is the branch to follow; the task remembers that too.
-- **Saves:** a PC whose mod config already names a save folder **keeps it**. To set or move it, pass
-  `-SaveFolder "G:\My Drive\WobblyLifeSaves"`. A PC with no save folder yet gets `%OneDrive%\WobblyLifeSaves`
-  if OneDrive is set up (existing saves are copied there, never overwriting).
+- **The updater scripts:** `%LOCALAPPDATA%\WobblyMods\updater\` (copied from `tools\updater\` by the installer).
+  They are **outside** the clone, so a pull can't change them. A new updater version arrives only when you run
+  the installer again from a checkout you reviewed.
+- **The clone:** `C:\dev\wobbly-mods`. The updater only fetches into it and exports the approved commit from it
+  (`git archive`) into `%LOCALAPPDATA%\WobblyMods\build\`. It never builds from the clone's own files, so local
+  changes there can't get into the game. Still, nobody needs to work in it.
+- **Installed mod:** `BepInEx\plugins\WobblyMods\` (the four DLLs, `models\`, `installed-commit.txt`,
+  `update-status.txt`).
+- **Earlier versions:** `BepInEx\WobblyMods-history\<time>-<commit>\`, a full copy of the mod folder from before
+  each install or restore. The newest 3 are kept.
+- **Log:** `%LOCALAPPDATA%\WobblyMods\update.log`. **Install history:** `%LOCALAPPDATA%\WobblyMods\history.txt` (time,
+  old and new commit, changed files, SHA-256 of each installed DLL, where the previous version was kept).
+- **Last result for the mod's menu:** `update-status.txt` (`up to date`, `installed <commit>`, `waiting: ...` or
+  `FAILED: <why>`), read by `HouseMenu/src/UpdateStatus.cs`.
 
-## What the updater does (`Update-WobblyMods.ps1`)
+## What the updater does (`tools\updater\Update-WobblyMods.ps1`)
 
-1. Skips while Wobbly Life is running (nothing changes mid-game; the next run catches up).
-2. Fetches the branch. If nothing is new and this PC has that version installed: "Up to date".
-3. Otherwise it moves its copy forward to GitHub's version. It **never throws work away**: if the copy has changed
-   or new files, or commits that are not on GitHub, it logs why and stops **without building**.
-4. Builds (`dotnet build ... -p:DeployToGame=false`: the build itself touches nothing in the game).
-5. Checks again that the game isn't running. If someone started it during the build, nothing is copied and the
-   next run installs it.
-6. Copies `WobblyMods.HouseMenu/Core/BuildMode.Core/Visuals.dll` into `BepInEx\plugins\WobblyMods\`, all four or
-   none (the previous four are kept in `BepInEx\WobblyMods-previous\` and put back if a copy fails), then the
-   changed model files into `plugins\WobblyMods\models\`.
-7. Moves older hand-installed copies of those DLLs to `BepInEx\plugins-backup-auto\<time>\` (Scout is left alone).
-8. Writes `installed-commit.txt` (which version is installed).
+1. Refuses to run from inside the clone. Skips while Wobbly Life is running.
+2. Reads `approved-commit.txt`. Nothing approved: "waiting". Already installed: "up to date".
+3. Fetches `main` and checks the approved commit is on it.
+4. Exports that commit into a fresh build folder and builds it (`-p:DeployToGame=false`). Checks the four DLLs.
+5. Checks the model files: only `.obj`, `.mtl`, `.png` and `pack.txt`, no links, only paths inside
+   `plugins\WobblyMods\models\`.
+6. Checks again that the game isn't running.
+7. Keeps a full copy of the current mod folder in `WobblyMods-history`, copies the four DLLs (all or none; put
+   back if a copy fails), then new or changed model files.
+8. Moves older hand-installed copies of our DLLs to `BepInEx\plugins-backup-auto\<time>\` (Scout stays).
+9. Writes `installed-commit.txt` and the history record.
 
-Where to look:
+Any failed check stops the run before anything in the game folder changes (or puts the previous DLLs back), and
+logs `FAILED` with the reason.
 
-- **Log:** `%LOCALAPPDATA%\WobblyMods\update.log`. Every run starts with a "Started" line, so a run with no
-  ending was cut off (for example git waiting for a sign-in that nobody could see).
-- **Last result:** `BepInEx\plugins\WobblyMods\update-status.txt` (`time=...` and `result=...`: `up to date`,
-  `installed <commit>`, `waiting: ...` or `FAILED: <why>`). The mod reads it (`HouseMenu/src/UpdateStatus.cs`) so the
-  menu can say when updates have stopped. A run that skips because the game is running leaves the file as it was.
-- Run it by hand any time; `-Force` rebuilds and reinstalls.
+## One-time setup (per PC), and moving ROADWS3 to the new updater
 
-## Give the updater its own clone
+Needs: Wobbly Life (Steam) with BepInEx 5 installed and run once, `git`, the .NET SDK
+(`winget install Git.Git`, `winget install Microsoft.DotNet.SDK.8`).
 
-The updater builds whatever is in its copy of the mods, so that copy should be one nobody edits. If a session
-works in the same folder, the updater now refuses to run over its changes (step 3: any changed file that git
-tracks, or any new source, project or model file; other new files such as notes are only mentioned in the log),
-which keeps the work safe but
-also means **the family gets no updates until that folder is clean and on the followed branch again**. Also, if
-that folder is ever switched to a branch without `tools\` (such as the empty `main`), the task has no script to
-run and fails without writing anything.
+1. Make sure GitHub's `main` has the version you want (merge the pull requests into `main`).
+2. Get a checkout of `main` that you have looked at (not `C:\dev\wobbly-mods`), for example:
+   ```powershell
+   git clone -b main https://github.com/TedKelly561/wobbly-mods.git C:\dev\wobbly-mods-review
+   ```
+3. Run the installer from it:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File C:\dev\wobbly-mods-review\tools\Install-WobblyUpdater.ps1 -RepoDir C:\dev\wobbly-mods
+   ```
+   If it says "Access is denied" when registering the task, run the same line in a window opened as administrator.
+   The task still runs as you, without admin rights ("Run with highest privileges" stays off).
+4. It copies the updater out of the clone, points the task at that copy, asks you to approve a version, and
+   installs it.
 
-To move ROADWS3 to its own clone: make one (first command above), then run the installer from it with
-`-RepoDir C:\dev\wobbly-mods`. The save folder is kept.
+`-GameDir` is found from Steam's library list (ROADWS3: `D:\SteamLibrary\steamapps\common\Wobbly Life`); pass it if
+the installer picks the wrong folder. `-RepoDir`, `-Branch` (default `main`) and `-GameDir` are remembered by the
+task, so give the same ones each time you run the installer.
+
+A PC whose task still runs the old `C:\dev\wobbly-mods\tools\Update-WobblyMods.ps1` gets a stub after its next pull:
+it installs nothing and the mod's menu says updates are paused until the new updater is installed.
 
 ## Installing by hand, on purpose
 
-A plain build does **not** copy anything into the game (it used to, which meant any build on the play laptop
-replaced the family's mods). To build and install deliberately, with the game closed:
+A plain build does **not** copy anything into the game. To build and install deliberately, with the game closed:
 
 ```powershell
-dotnet build HouseMenu/HouseMenu.csproj -c Release -p:DeployToGame=true
-# game somewhere else:  add  -p:GameDir="D:\Games\Wobbly Life"
+dotnet build HouseMenu/HouseMenu.csproj -c Release -p:DeployToGame=true -p:GameDir="D:\SteamLibrary\steamapps\common\Wobbly Life"
 ```
 
-That copies the four DLLs and the models but does not touch `installed-commit.txt`, so the updater puts the
-followed branch's version back on its next run after a new commit (or right away with `-Force`).
+That doesn't touch `installed-commit.txt`. The updater replaces it the next time a different version is approved.
 
 ## Shared saves
 
@@ -91,15 +106,16 @@ one PC, wait for the cloud to sync, then load on the other. Don't play on two PC
 same slot. If the folder can't be reached when the game starts, the mod logs a warning and uses
 `BepInEx\config` for that session.
 
-## If the branch changes
+## Limits worth knowing
 
-The updater follows `ccr-f341f2cb-pr00zz`. If the work moves (for example to `main`), run the installer again
-with the new `-Branch` **and the same `-RepoDir`**. Until then the old branch simply stops getting new versions
-and the log keeps saying "Up to date" (or `FAILED` if the branch was deleted).
+- Approval protects against unreviewed pushes. It does not review the code for you: the mod DLLs run inside the
+  game with your Windows rights, so look at what you approve, especially the LOOK CLOSELY list.
+- `approved-commit.txt` and the updater folder can be changed by any program running as you. That is the same
+  trust level the PC already gives everything you run; keeping admin rights out of it limits the damage.
 
 ## When changing these scripts
 
-The updater updates itself by pulling the repo, so a version that doesn't parse or fails early can never
-repair itself. Keep both scripts plain ASCII and Windows PowerShell 5.1-compatible (that is what the task
-runs), and try a change against a throw-away clone and a fake game folder
-(`<folder>\BepInEx\core\BepInEx.dll` is enough) before pushing it.
+The updater no longer updates itself, so a broken change only reaches the PC when someone runs the installer.
+Keep the scripts plain ASCII and Windows PowerShell 5.1-compatible (that is what the task runs), and try a change
+against a throw-away clone and a fake game folder (`<folder>\BepInEx\core\BepInEx.dll` is enough) before merging.
+PowerShell 7 on Linux works for that (`dotnet tool install --global PowerShell --version 7.4.6`).

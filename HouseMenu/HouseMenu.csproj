@@ -38,9 +38,9 @@
   <Target Name="DeployToGame" AfterTargets="Build"
           Condition="'$(DeployToGame)' == 'true' And Exists('$(GameDir)\BepInEx\core')">
     <Copy SourceFiles="$(TargetPath);$(TargetDir)WobblyMods.Core.dll;$(TargetDir)WobblyMods.BuildMode.Core.dll;$(TargetDir)WobblyMods.Visuals.dll" DestinationFolder="$(GameDir)\BepInEx\plugins\WobblyMods" />
-    <!-- Model packs (models\**: .obj/.mtl furniture) go next to the plugin. -->
+    <!-- Model packs (models\**: .obj/.mtl furniture, .png pictures, and each pack's pack.txt with its size and facing) go next to the plugin. -->
     <ItemGroup>
-      <WobblyModelFiles Include="$(MSBuildProjectDirectory)\..\models\**\*.obj;$(MSBuildProjectDirectory)\..\models\**\*.mtl" />
+      <WobblyModelFiles Include="$(MSBuildProjectDirectory)\..\models\**\*.obj;$(MSBuildProjectDirectory)\..\models\**\*.mtl;$(MSBuildProjectDirectory)\..\models\**\*.png;$(MSBuildProjectDirectory)\..\models\**\pack.txt" />
     </ItemGroup>
     <Copy SourceFiles="@(WobblyModelFiles)" DestinationFolder="$(GameDir)\BepInEx\plugins\WobblyMods\models\%(RecursiveDir)" SkipUnchangedFiles="true" />
   </Target>

@@ -1,5 +1,5 @@
 <#
-Sets up the automatic house backup: a scheduled task that runs Backup-WobblyHouse.ps1 at sign-in and every 30 minutes.
+Sets up the automatic house backup: a scheduled task that runs Backup-WobblyHouse.ps1 every 30 minutes (missed runs start when the PC is back on).
 It runs as you, hidden, and only reads the game's Save folder. Remove it any time:  .\Install-HouseBackupTask.ps1 -Remove
 Try without changing anything:  .\Install-HouseBackupTask.ps1 -WhatIf
 #>
@@ -24,10 +24,9 @@ if ($PSCmdlet.ShouldProcess($ScriptDir, "Copy Backup-WobblyHouse.ps1 there")) {
 $taskArgs = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $ScriptDir 'Backup-WobblyHouse.ps1')`" -Dest `"$Dest`""
 if ($MirrorTo) { $taskArgs += " -MirrorTo `"$MirrorTo`"" }
 $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $taskArgs
-$t1 = New-ScheduledTaskTrigger -AtLogOn
 $t2 = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Minutes 30)
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
-if ($PSCmdlet.ShouldProcess($taskName, "Register scheduled task (sign-in + every 30 min)")) {
-    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger @($t1, $t2) -Settings $settings -Description "Backs up Wobbly Life's Save folder (never the logs)." -Force | Out-Null
-    "Installed. Runs at sign-in and every 30 minutes."
+if ($PSCmdlet.ShouldProcess($taskName, "Register scheduled task (every 30 min, no admin needed)")) {
+    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $t2 -Settings $settings -Description "Backs up Wobbly Life's Save folder (never the logs)." -Force | Out-Null
+    "Installed. Runs every 30 minutes (missed runs start when the PC is back on)."
 }

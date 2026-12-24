@@ -71,45 +71,54 @@ $last = $snaps | Select-Object -Last 1
 
 $made = $null
 for ($try = 1; $try -le 3 -and -not $made; $try++) {
-    $before = @(Get-Manifest $source)
-    if ($last) {
-        $lastManifest = Join-Path $last.FullName "SHA256.txt"
-        if ((Test-Path -LiteralPath $lastManifest) -and ((@(Get-Content -LiteralPath $lastManifest) -join "`n") -eq ($before -join "`n"))) {
-            Write-Log "No change since $($last.Name). No new snapshot."
-            $made = $last.FullName
-            break
+    $tmp = $null
+    try {
+        $before = @(Get-Manifest $source)
+        if ($last) {
+            $lastManifest = Join-Path $last.FullName "SHA256.txt"
+            if ((Test-Path -LiteralPath $lastManifest) -and ((@(Get-Content -LiteralPath $lastManifest) -join "`n") -eq ($before -join "`n"))) {
+                Write-Log "No change since $($last.Name). No new snapshot."
+                $made = $last.FullName
+                break
+            }
         }
+        $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+        $tmp = Join-Path $Dest ".tmp-$stamp"
+        $final = Join-Path $Dest $stamp
+        if (-not $PSCmdlet.ShouldProcess($final, "Copy $($srcFiles.Count) save files")) { $made = "whatif"; break }
+        if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
+        New-Item -ItemType Directory -Path (Join-Path $tmp "Save") -Force | Out-Null
+        $rootFull = (Get-Item -LiteralPath $source).FullName.TrimEnd('\')
+        foreach ($f in (Get-ChildItem -LiteralPath $source -Recurse -File -Force)) {
+            $rel = $f.FullName.Substring($rootFull.Length + 1)
+            $to = Join-Path (Join-Path $tmp "Save") $rel
+            New-Item -ItemType Directory -Path (Split-Path $to) -Force | Out-Null
+            Copy-ShareFile $f.FullName $to
+        }
+        $copied = @(Get-Manifest (Join-Path $tmp "Save"))
+        $after = @(Get-Manifest $source)
+        if (($copied -join "`n") -ne ($before -join "`n") -or ($after -join "`n") -ne ($before -join "`n")) {
+            Write-Log "The save changed while copying (try $try of 3). Trying again in 10 seconds."
+            Remove-Item -LiteralPath $tmp -Recurse -Force
+            Start-Sleep -Seconds 10
+            continue
+        }
+        # Privacy guard: nothing but the save may be in a snapshot.
+        $bad = @(Get-ChildItem -LiteralPath $tmp -Recurse -File -Force | Where-Object { $_.Extension -eq ".log" })
+        if ($bad.Count) { Remove-Item -LiteralPath $tmp -Recurse -Force; throw "Refused: a log file was in the snapshot ($($bad[0].Name)). Nothing was kept." }
+        Set-Content -LiteralPath (Join-Path $tmp "SHA256.txt") -Value $before
+        Rename-Item -LiteralPath $tmp -NewName $stamp
+        Write-Log "Snapshot $stamp saved: $($srcFiles.Count) files, checked against the original."
+        $made = $final
     }
-    $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
-    $tmp = Join-Path $Dest ".tmp-$stamp"
-    $final = Join-Path $Dest $stamp
-    if (-not $PSCmdlet.ShouldProcess($final, "Copy $($srcFiles.Count) save files")) { $made = "whatif"; break }
-    if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
-    New-Item -ItemType Directory -Path (Join-Path $tmp "Save") -Force | Out-Null
-    $rootFull = (Get-Item -LiteralPath $source).FullName.TrimEnd('\')
-    foreach ($f in (Get-ChildItem -LiteralPath $source -Recurse -File -Force)) {
-        $rel = $f.FullName.Substring($rootFull.Length + 1)
-        $to = Join-Path (Join-Path $tmp "Save") $rel
-        New-Item -ItemType Directory -Path (Split-Path $to) -Force | Out-Null
-        Copy-ShareFile $f.FullName $to
-    }
-    $copied = @(Get-Manifest (Join-Path $tmp "Save"))
-    $after = @(Get-Manifest $source)
-    if (($copied -join "`n") -ne ($before -join "`n") -or ($after -join "`n") -ne ($before -join "`n")) {
-        Write-Log "The save changed while copying (try $try of 3). Trying again in 10 seconds."
-        Remove-Item -LiteralPath $tmp -Recurse -Force
+    catch {
+        if ($_.Exception.Message -like 'Refused:*') { throw }
+        Write-Log "Copy problem (try $try of 3): $($_.Exception.Message)"
+        if ($tmp -and (Test-Path -LiteralPath $tmp)) { Remove-Item -LiteralPath $tmp -Recurse -Force }
         Start-Sleep -Seconds 10
-        continue
     }
-    # Privacy guard: nothing but the save may be in a snapshot.
-    $bad = @(Get-ChildItem -LiteralPath $tmp -Recurse -File -Force | Where-Object { $_.Extension -eq ".log" })
-    if ($bad.Count) { Remove-Item -LiteralPath $tmp -Recurse -Force; throw "Refused: a log file was in the snapshot ($($bad[0].Name)). Nothing was kept." }
-    Set-Content -LiteralPath (Join-Path $tmp "SHA256.txt") -Value $before
-    Rename-Item -LiteralPath $tmp -NewName $stamp
-    Write-Log "Snapshot $stamp saved: $($srcFiles.Count) files, checked against the original."
-    $made = $final
 }
-if (-not $made) { Write-Log "FAILED: the save kept changing. No snapshot made."; exit 2 }
+if (-not $made) { Write-Log "FAILED: could not get a clean copy after 3 tries (see lines above). No snapshot made."; exit 2 }
 if ($made -eq "whatif") { return }
 
 # Second copy (optional).
@@ -119,6 +128,7 @@ if ($MirrorTo -and (Test-Path -LiteralPath $made)) {
         $mDest = Join-Path $MirrorTo $name
         if (-not (Test-Path -LiteralPath $mDest)) {
             New-Item -ItemType Directory -Path $MirrorTo -Force | Out-Null
+            if (Test-Path -LiteralPath "$mDest.partial") { Remove-Item -LiteralPath "$mDest.partial" -Recurse -Force }
             Copy-Item -LiteralPath $made -Destination "$mDest.partial" -Recurse
             Rename-Item -LiteralPath "$mDest.partial" -NewName $name
             Write-Log "Mirror copy made at $mDest"

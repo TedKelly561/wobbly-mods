@@ -78,9 +78,16 @@ for ($try = 1; $try -le 3 -and -not $made; $try++) {
         if ($last) {
             $lastManifest = Join-Path $last.FullName "SHA256.txt"
             if ((Test-Path -LiteralPath $lastManifest) -and ((@(Get-Content -LiteralPath $lastManifest) -join "`n") -eq ($before -join "`n"))) {
-                Write-Log "No change since $($last.Name). No new snapshot."
-                $made = $last.FullName
-                break
+                # Same as the last snapshot's list. Also make sure that snapshot is still intact on disk.
+                $lastSave = Join-Path $last.FullName "Save"
+                $intact = $false
+                try { $intact = (Test-Path -LiteralPath $lastSave) -and ((@(Get-Manifest $lastSave) -join "`n") -eq ($before -join "`n")) } catch { $intact = $false }
+                if ($intact) {
+                    Write-Log "No change since $($last.Name). No new snapshot."
+                    $made = $last.FullName
+                    break
+                }
+                Write-Log "The newest snapshot $($last.Name) is damaged or incomplete. Making a fresh one."
             }
         }
         $stamp = Get-Date -Format "yyyyMMdd-HHmmss"

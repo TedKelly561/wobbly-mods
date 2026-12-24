@@ -175,12 +175,13 @@ namespace WobblyMods.HouseMenu
         /// (The game's own props from other game modes were removed on 2026-11-21: broken or unproven.)
         /// </summary>
         public const string SkylarRoom = "Skylar's things";
+        public const string HolidayRoom = "Snow & holidays";
 
         public static List<string[]> Rooms
         {
             get
             {
-                var rooms = new List<string[]> { new[] { SkylarRoom, "sky-monstertruck" } };
+                var rooms = new List<string[]> { new[] { SkylarRoom, "sky-monstertruck" }, new[] { HolidayRoom, "hol-holidaytree" } };
                 rooms.AddRange(ModelPack.Rooms());
                 return rooms;
             }
@@ -239,6 +240,27 @@ namespace WobblyMods.HouseMenu
                             }
                         });
                     }
+                    // Snow and holiday set (Core HolidayFurniture) plus two glowing pieces from Decor.
+                    foreach (string id in WobblyMods.Core.Shapes.HolidayFurniture.Ids)
+                    {
+                        string made = id;
+                        all.Add(new CatalogItem
+                        {
+                            Id = "hol-" + made,
+                            DisplayName = WobblyMods.Core.Shapes.HolidayFurniture.NiceName(made),
+                            Category = HolidayRoom,
+                            Distance = 2.5f,
+                            Build = (position, rotation) =>
+                            {
+                                UnityEngine.GameObject go = ShapeModels.BuildSolid("Holiday " + made, WobblyMods.Core.Shapes.HolidayFurniture.Build(made));
+                                go.name = WobblyMods.Core.Shapes.HolidayFurniture.NiceName(made);
+                                go.transform.SetPositionAndRotation(position, rotation);
+                                return go;
+                            }
+                        });
+                    }
+                    all.Add(new CatalogItem { Id = "hol-lights", DisplayName = "Holiday lights", Category = HolidayRoom, Build = Decor.HolidayLights, Distance = 3.5f });
+                    all.Add(new CatalogItem { Id = "hol-star", DisplayName = "Star light", Category = HolidayRoom, Build = Decor.StarLight, Distance = 2.5f });
                     all.AddRange(ModelPack.Items());
                     _items = all.ToArray();
                 }

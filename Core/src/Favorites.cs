@@ -45,21 +45,24 @@ namespace WobblyMods.Core
 
         public bool Contains(string id)
         {
-            return !string.IsNullOrEmpty(id) && _ids.Contains(id);
+            return !string.IsNullOrWhiteSpace(id) && _ids.Contains(id.Trim());
         }
 
-        /// <summary>Stars a piece. False (and nothing changes) if the id is empty, already starred, or the list is full.</summary>
+        /// <summary>Stars a piece. False (and nothing changes) if the id is empty, starts with '#', has a line break, is already starred, or the list is full.</summary>
         public bool Add(string id)
         {
             if (string.IsNullOrWhiteSpace(id) || Contains(id) || IsFull) return false;
-            _ids.Add(id.Trim());
+            string clean = id.Trim();
+            // An id that starts with '#' or spans lines would not survive Serialize then Parse.
+            if (clean[0] == '#' || clean.IndexOf('\n') >= 0 || clean.IndexOf('\r') >= 0) return false;
+            _ids.Add(clean);
             return true;
         }
 
         /// <summary>Takes a star off. False if it wasn't starred.</summary>
         public bool Remove(string id)
         {
-            return !string.IsNullOrEmpty(id) && _ids.Remove(id);
+            return !string.IsNullOrWhiteSpace(id) && _ids.Remove(id.Trim());
         }
 
         /// <summary>Stars the piece if it isn't starred, otherwise unstars it. Returns true if it is starred afterwards.</summary>

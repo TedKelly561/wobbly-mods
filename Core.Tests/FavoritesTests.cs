@@ -93,4 +93,28 @@ public class FavoritesTests
         var f = Favorites.Parse("a\nb\nc\n", null, 2);
         Assert.Equal(new[] { "a", "b" }, f.Ids.ToArray());
     }
+
+    [Fact]
+    public void PaddedIdsCountAsTheSameId()
+    {
+        var f = new Favorites();
+        Assert.True(f.Add("abc"));
+        Assert.False(f.Add(" abc "));
+        Assert.True(f.Contains(" abc "));
+        Assert.False(f.Toggle(" abc "));
+        Assert.Equal(0, f.Count);
+        f.Add("x");
+        Assert.True(f.Remove("  x"));
+    }
+
+    [Theory]
+    [InlineData("#note")]
+    [InlineData("a\nb")]
+    [InlineData("a\rb")]
+    public void IdsThatCouldNotBeSavedAreRefused(string id)
+    {
+        var f = new Favorites();
+        Assert.False(f.Add(id));
+        Assert.Equal(0, f.Count);
+    }
 }

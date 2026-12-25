@@ -61,8 +61,8 @@ namespace WobblyMods.HouseMenu
 
         private void StarTarget(bool star)
         {
-            GameObject target = GameBindings.FindEditableInView(Player) ?? GameBindings.LastSpawnedBy(Player);
-            CatalogItem item = target == null ? null : FurnitureCatalog.Find(GameBindings.CatalogIdOf(target));
+            // What she is looking at, or if that isn't a menu piece, the last thing she placed.
+            CatalogItem item = ItemOf(GameBindings.FindEditableInView(Player)) ?? ItemOf(GameBindings.LastSpawnedBy(Player));
             if (item == null)
             {
                 _session.Status = "Look at something you placed from the menu, then pick this.";
@@ -70,6 +70,7 @@ namespace WobblyMods.HouseMenu
             }
             if (star)
             {
+                if (HiddenItems.IsHidden(item.Id)) { _session.Status = item.DisplayName + " isn't available right now."; return; }
                 if (_favorites.Contains(item.Id)) { _session.Status = item.DisplayName + " is already a favorite."; return; }
                 if (!_favorites.Add(item.Id)) { _session.Status = "Favorites are full. Un-star one first."; return; }
                 _session.Status = "Starred " + item.DisplayName + ".";
@@ -79,8 +80,13 @@ namespace WobblyMods.HouseMenu
                 if (!_favorites.Remove(item.Id)) { _session.Status = item.DisplayName + " wasn't a favorite."; return; }
                 _session.Status = "Un-starred " + item.DisplayName + ".";
             }
-            Save();
+            Save(star);
             Rebuild();
+        }
+
+        private static CatalogItem ItemOf(GameObject target)
+        {
+            return target == null ? null : FurnitureCatalog.Find(GameBindings.CatalogIdOf(target));
         }
 
         private static string PathFor(int player)
@@ -103,7 +109,7 @@ namespace WobblyMods.HouseMenu
             }
         }
 
-        private void Save()
+        private void Save(bool starred)
         {
             try
             {
@@ -112,7 +118,7 @@ namespace WobblyMods.HouseMenu
             catch (Exception e)
             {
                 Plugin.Log.LogWarning("Favorites: couldn't save player " + (Player + 1) + "'s list: " + e.Message);
-                _session.Status = "Starred, but it couldn't be saved.";
+                _session.Status = (starred ? "Starred" : "Un-starred") + ", but it couldn't be saved.";
             }
         }
     }

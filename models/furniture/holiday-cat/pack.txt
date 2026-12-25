@@ -1,4 +1,4 @@
-# Quaternius Cat (CC0), from Poly Pizza. 2.16 long and 1.88 tall as made; at the default ModelSize 2.4 this scale gives about 0.5 m long. Head faces +Z.
-scale = 0.1
+# Meshy cat (see LICENSE.txt). About 1.9 tall as made (sitting); at the default ModelSize 2.4 this scale gives about 0.55 m. Head faces +Z.
+scale = 0.12
 front = +z
 room = Snow & holidays

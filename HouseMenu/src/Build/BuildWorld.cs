@@ -674,6 +674,12 @@ namespace WobblyMods.HouseMenu.Build
                 Plugin.Log.LogWarning("Build: " + path + ": " + w);
             }
 
+            if (result.LoadedBlocks == 0 && result.SkippedBlocks > 0)
+            {
+                // Nothing usable in the file: keep what is on screen rather than wiping it.
+                return "Build " + slot + " has no blocks this version can place (" + result.SkippedBlocks + " skipped).";
+            }
+
             _renderer.DestroyAll();
             _model = result.Model;
             _editor = new BuildEditor(_model);

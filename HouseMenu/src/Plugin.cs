@@ -51,6 +51,7 @@ namespace WobblyMods.HouseMenu
             _diskLog = DiskLog.Start();
             CustomModels.Init();
             Outfits.Init(Config);
+            PlayerSize.Init(Config);
             Tanks.BigAquarium.RippleStrength = Mathf.Clamp(Config.Bind("Aquarium", "RippleStrength", 1f,
                 "How strong the moving ripples of light on the Big aquarium's floors are. 1 = normal, 2 = twice as bright, 0 = off. " +
                 "Takes effect the next time a Big aquarium is placed.").Value, 0f, 10f);
@@ -141,6 +142,7 @@ namespace WobblyMods.HouseMenu
         {
             MenuSounds.Tick();
             Fun.Tick();
+            PlayerSize.Tick();
             MenuCheck.Tick();
             if (Input.GetKeyDown(KeyCode.F3)) Log.LogInfo(WorldCopy.Probe(0));
             if (Time.unscaledTime >= _nextPlayerSync)
@@ -340,6 +342,7 @@ namespace WobblyMods.HouseMenu
 
         private void OnDestroy()
         {
+            PlayerSize.RestoreAll();
             for (int i = 0; i < SessionManager.MaxPlayers; i++)
             {
                 if (_pausedController[i] != null)

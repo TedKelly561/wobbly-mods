@@ -194,6 +194,7 @@ namespace WobblyMods.HouseMenu
                 case "kaykit-kitchen": return new Pack { Scale = 0.375f, FrontPlusZ = true, Room = "Kitchen" };
                 case "toy-cars": return new Pack { Scale = 0.57f, Room = "Kids' room" };
                 case "dinosaurs": return new Pack { Scale = 0.02f, FrontPlusZ = true, Room = "Kids' room", Surface = "scales" };
+                case "holiday-cat": return new Pack { Scale = 0.12f, FrontPlusZ = true, Room = "Snow & holidays" };
                 default: return new Pack();
             }
         }

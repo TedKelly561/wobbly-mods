@@ -40,7 +40,7 @@ namespace WobblyMods.HouseMenu
                 object sound;
                 if (!Sounds.TryGetValue(path, out sound))
                 {
-                    var args = new object[] { path, Enum.ToObject(_modeType, Mode2DLoopOffSample), null };
+                    var args = new object[] { path, Enum.ToObject(_modeType, Mode2DLoopOffSample), OutValue(_createSound, 2) };
                     object result = _createSound.Invoke(_core, args);
                     if (!IsOk(result))
                     {
@@ -53,7 +53,7 @@ namespace WobblyMods.HouseMenu
                 }
                 if (sound == null) return false;
 
-                var play = new object[] { sound, (_channelGroupType.IsValueType ? Activator.CreateInstance(_channelGroupType) : null), false, null };
+                var play = new object[] { sound, (_channelGroupType.IsValueType ? Activator.CreateInstance(_channelGroupType) : null), false, OutValue(_playSound, 3) };
                 object played = _playSound.Invoke(_core, play);
                 if (!IsOk(played))
                 {
@@ -115,6 +115,13 @@ namespace WobblyMods.HouseMenu
             _channelGroupType = _playSound.GetParameters()[1].ParameterType;
             Plugin.Log.LogInfo("Tile voice (FMOD): ready.");
             return true;
+        }
+
+        /// <summary>A starting value for an out parameter (FMOD's Sound and Channel are structs).</summary>
+        private static object OutValue(MethodInfo method, int index)
+        {
+            Type t = method.GetParameters()[index].ParameterType.GetElementType();
+            return t != null && t.IsValueType ? Activator.CreateInstance(t) : null;
         }
 
         private static bool IsOk(object result)

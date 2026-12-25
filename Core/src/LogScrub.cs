@@ -1,4 +1,5 @@
 using System;
+using System.Text.RegularExpressions;
 
 namespace WobblyMods.Core
 {
@@ -20,9 +21,12 @@ namespace WobblyMods.Core
         public const string Removed = "[removed]";
 
         /// <summary>Text that comes right before a secret in the game's log.</summary>
-        public static readonly string[] Markers = { "Generated Ticket", "authToken" };
+        public static readonly string[] Markers = { "Generated Ticket", "authToken", "SteamTicket", "Session Ticket", "access_token", "refresh_token", "Bearer " };
 
         /// <summary>The line with any secret replaced by "[removed]". Null stays null.</summary>
+        // A long unbroken run of hex digits is a ticket even without a label (e.g. on a continuation line).
+        private static readonly Regex HexRun = new Regex("\\b[0-9A-Fa-f]{40,}\\b", RegexOptions.Compiled);
+
         public static string Clean(string line)
         {
             if (string.IsNullOrEmpty(line)) return line;
@@ -35,7 +39,7 @@ namespace WobblyMods.Core
                 int end = at + marker.Length;
                 if (cut < 0 || end < cut) cut = end;
             }
-            if (cut < 0) return line;
+            if (cut < 0) return HexRun.Replace(line, Removed);
 
             // keep the "marker:" label so the line still says what happened
             if (cut < line.Length && line[cut] == ':') cut++;

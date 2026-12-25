@@ -137,6 +137,8 @@ namespace WobblyMods.HouseMenu
             if (UpdateStatus.Problem != null) Log.LogWarning(UpdateStatus.Problem);
         }
 
+        private bool _pauseErrorLogged;
+
         private void Update()
         {
             MenuSounds.Tick();
@@ -186,7 +188,9 @@ namespace WobblyMods.HouseMenu
             }
 
             _sessions.Update();
-            UpdateGamePause();
+            // Own guard: if anything above throws or this does, the game must still get its controls back.
+            try { UpdateGamePause(); }
+            catch (System.Exception e) { if (!_pauseErrorLogged) { _pauseErrorLogged = true; Log.LogError("UpdateGamePause: " + e); } }
 
             // Item pictures are made in the background, a little each frame, from the first time a menu opens.
             if (_sessions.AnyOpen) Icons.IconCache.Start();

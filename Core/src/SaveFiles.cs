@@ -34,6 +34,14 @@ namespace WobblyMods.Core
             string temp = path + ".tmp";
             File.WriteAllText(temp, text);
 
+            // Saving the same text again must not push the last different copy out of the backups
+            // (three Save presses in a row would otherwise leave only identical files).
+            if (File.Exists(path) && FileHasText(path, text))
+            {
+                File.Delete(temp);
+                return;
+            }
+
             if (File.Exists(path))
             {
                 // Oldest first: .bak2 -> .bak3, .bak1 -> .bak2, then a copy of the save itself -> .bak1.
@@ -49,9 +57,17 @@ namespace WobblyMods.Core
                 {
                     File.Copy(path, BackupPath(path, 1), true);
                 }
-                File.Delete(path);
+                // Replace in one step so there is never a moment with no save file at all.
+                try { File.Replace(temp, path, null); return; }
+                catch (Exception) { File.Delete(path); }
             }
             File.Move(temp, path);
+        }
+
+        private static bool FileHasText(string path, string text)
+        {
+            try { return File.ReadAllText(path) == text; }
+            catch (Exception) { return false; }
         }
 
         /// <summary>

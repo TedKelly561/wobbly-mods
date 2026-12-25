@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Approve a version of the mods for this Deck. The hourly wobbly-update installs only what was approved here.
+#
+# Run it yourself in Konsole (no root needed) after the pull request was reviewed and merged on GitHub:
+#     wobbly-approve              approve the newest commit on main
+#     wobbly-approve <commit>     approve this commit (must be on main)
+# It fetches main, shows what would change compared with what is installed, points out files that run code during
+# the build, and asks you to type yes. Then it writes the full commit id to ~/.local/share/wobbly-mods/approved-commit.txt.
+set -uo pipefail
+LIB="${WOBBLY_LIB:-$HOME/.local/lib/wobbly-mods/wobbly-deck-common.sh}"
+# shellcheck source=/dev/null
+. "$LIB" || { echo "Cannot read $LIB. Run install-deck-updater.sh again." >&2; exit 1; }
+
+[ -d "$WOBBLY_REPO/.git" ] || { echo "No clone of the mods at $WOBBLY_REPO. Run install-deck-updater.sh first."; exit 1; }
+fetch_branch || { echo "Could not get the latest version from GitHub."; exit 1; }
+TIP="$(commit_of "origin/$WOBBLY_BRANCH")" || { echo "Cannot read origin/$WOBBLY_BRANCH."; exit 1; }
+case "${1:-}" in -*) echo "Usage: wobbly-approve [commit]"; exit 1 ;; esac
+if [ -n "${1:-}" ]; then TARGET_COMMIT="$(commit_of "$1")" || { echo "'$1' is not a commit in the clone."; exit 1; }; else TARGET_COMMIT="$TIP"; fi
+on_branch "$TARGET_COMMIT" || { echo "${TARGET_COMMIT:0:7} is not on GitHub's $WOBBLY_BRANCH. Only commits on $WOBBLY_BRANCH can be approved."; exit 1; }
+
+GAME_DIR="$(find_game || true)"
+INSTALLED=""; [ -n "$GAME_DIR" ] && INSTALLED="$(read_line "$GAME_DIR/BepInEx/plugins/WobblyMods/installed-commit.txt")"
+PREV="$(read_line "$WOBBLY_APPROVED")"
+
+echo
+echo "Version to approve: $TARGET_COMMIT"
+git -C "$WOBBLY_REPO" log -1 --format='  %ad  %an  %s' --date=format:'%Y-%m-%d %H:%M' "$TARGET_COMMIT"
+[ "$TARGET_COMMIT" = "$TIP" ] && echo "  (the newest commit on $WOBBLY_BRANCH)" || echo "  ($WOBBLY_BRANCH is newer: ${TIP:0:7})"
+echo "Installed now:      ${INSTALLED:-nothing (or unknown)}"
+echo "Approved before:    ${PREV:-nothing}"
+
+if is_commit "$INSTALLED" && commit_of "$INSTALLED" >/dev/null && [ "$INSTALLED" != "$TARGET_COMMIT" ]; then
+    echo; echo "Commits since the installed version:"
+    git -C "$WOBBLY_REPO" log --format='  %h %ad %s' --date=short "$INSTALLED..$TARGET_COMMIT"
+    FILES="$(git -C "$WOBBLY_REPO" diff --name-only "$INSTALLED" "$TARGET_COMMIT")"
+    echo; echo "Files changed: $(printf '%s' "$FILES" | grep -c .)"
+    RISKY="$(printf '%s\n' "$FILES" | grep -E '\.(csproj|props|targets|sln|ps1|psm1|sh|exe|dll)$|(^|/)(Directory\.Build|nuget\.config|global\.json)|^tools/|^\.github/' || true)"
+    if [ -n "$RISKY" ]; then
+        echo; echo "LOOK CLOSELY: these run code during the build or on this Deck:"
+        printf '%s\n' "$RISKY" | sed 's/^/  /'
+    fi
+    OTHER="$(printf '%s\n' "$FILES" | grep -vxF -f <(printf '%s\n' "$RISKY") | grep . || true)"
+    if [ -n "$OTHER" ]; then echo; echo "Other files:"; printf '%s\n' "$OTHER" | head -n 40 | sed 's/^/  /'
+        [ "$(printf '%s\n' "$OTHER" | wc -l)" -gt 40 ] && echo "  ... and more"; fi
+elif [ "$INSTALLED" = "$TARGET_COMMIT" ]; then echo; echo "That version is already installed."
+else echo; echo "(The installed version is unknown here, so there is no list of changes.)"; fi
+
+echo
+printf 'Approve %s for this Deck? Type yes to approve: ' "${TARGET_COMMIT:0:7}"
+read -r ANSWER < /dev/tty || ANSWER=""
+case "$(printf '%s' "$ANSWER" | tr 'A-Z' 'a-z' | tr -d ' ')" in yes) ;; *) echo "Not approved. Nothing changed."; exit 1 ;; esac
+write_approved "$TARGET_COMMIT" || { echo "Could not write $WOBBLY_APPROVED."; exit 1; }
+log "Approved $TARGET_COMMIT for install (was ${PREV:-nothing})."
+echo "Approved. wobbly-update installs it on its next run (within the hour, when the game is closed)."
+echo "To install now (game closed):  systemctl --user start wobbly-update.service"

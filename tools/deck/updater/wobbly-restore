@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Put back an earlier installed version of the mods (one of the last 3 that wobbly-update kept).
+# Run it yourself in Konsole with Wobbly Life closed:   wobbly-restore [FOLDER-NAME]
+# Without a name it lists the kept versions and asks. The version it replaces is kept too, and
+# approved-commit.txt is set to the restored commit so the hourly run leaves it alone until you approve a newer one.
+set -uo pipefail
+LIB="${WOBBLY_LIB:-$HOME/.local/lib/wobbly-mods/wobbly-deck-common.sh}"
+# shellcheck source=/dev/null
+. "$LIB" || { echo "Cannot read $LIB. Run install-deck-updater.sh again." >&2; exit 1; }
+stop() { echo "Restore failed: $*"; exit 1; }
+
+game_running && stop "Close Wobbly Life first."
+GAME_DIR="$(find_game)" || stop "Wobbly Life folder not found."
+TARGET="$GAME_DIR/BepInEx/plugins/WobblyMods"; HIST="$GAME_DIR/BepInEx/WobblyMods-history"
+WOBBLY_STATUS_FILE="$TARGET/update-status.txt"
+[ -d "$HIST" ] || stop "No kept versions in $HIST."
+mapfile -t KEPT < <(ls -1 "$HIST" 2>/dev/null | sort -r)
+[ "${#KEPT[@]}" -gt 0 ] || stop "No kept versions in $HIST."
+
+if [ -n "${1:-}" ]; then
+    NAME="$1"
+    printf '%s\n' "${KEPT[@]}" | grep -qxF "$NAME" || stop "No kept version named '$NAME' in $HIST."
+else
+    echo "Kept versions (newest first):"
+    i=1; for k in "${KEPT[@]}"; do echo "  $i. $k   commit $(read_line "$HIST/$k/installed-commit.txt" | cut -c1-7)"; i=$((i + 1)); done
+    printf 'Which one? Type its number: '; read -r N < /dev/tty || N=""
+    case "$N" in ''|*[!0-9]*) echo "Nothing restored."; exit 1 ;; esac
+    [ "$N" -ge 1 ] && [ "$N" -le "${#KEPT[@]}" ] || { echo "Nothing restored."; exit 1; }
+    NAME="${KEPT[$((N - 1))]}"
+fi
+FROM="$HIST/$NAME"
+for n in $WOBBLY_DLLS; do [ -f "$FROM/$n" ] || stop "$NAME has no $n, so it can't be restored as a whole set."; done
+
+CUR="$(read_line "$TARGET/installed-commit.txt")"; LABEL="none"; is_commit "$CUR" && LABEL="${CUR:0:7}"
+cp -a "$TARGET" "$HIST/$(date +%Y%m%d-%H%M%S)-$LABEL-before-restore" || stop "Could not keep the current version."
+for n in $WOBBLY_DLLS; do cp -f "$FROM/$n" "$TARGET/$n" || stop "Could not copy $n."; done
+if [ -d "$FROM/models" ]; then rm -rf "$TARGET/models"; cp -a "$FROM/models" "$TARGET/models"; fi
+RESTORED="$(read_line "$FROM/installed-commit.txt")"
+if is_commit "$RESTORED"; then
+    printf '%s\n' "$RESTORED" > "$TARGET/installed-commit.txt"; write_approved "$RESTORED"
+else rm -f "$TARGET/installed-commit.txt" "$WOBBLY_APPROVED"; fi
+MSG="restored ${RESTORED:0:7} from $NAME (the version before is kept in $HIST)"
+log "Restore: $MSG"; printf '=== %s  %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$MSG" >> "$WOBBLY_HISTORY"; status "$MSG"
+echo "Done. The updater keeps this version until you approve a newer one."

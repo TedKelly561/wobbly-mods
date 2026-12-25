@@ -38,16 +38,35 @@ The game folder on a Deck: `~/.local/share/Steam/steamapps/common/Wobbly Life`, 
 
 ## To update
 
-Make a new zip on the laptop after the updater has installed a new version there, download it on the Deck,
-run the same line. The installer takes the newest zip in Downloads, swaps the whole `WobblyMods` folder and
-keeps the old one as `BepInEx/WobblyMods-previous`.
+**Updates are approved on the Deck first** (since the Dec 24, 2026 security check). The Deck used to build and
+install whatever was at the tip of the followed branch every hour; anything that could push to GitHub could run code
+there. Now an hourly timer installs only a commit you approved, and only if it is on GitHub's `main`.
+
+One-time setup, in Konsole, from a checkout of `main` that you have looked at:
+
+    git clone -b main https://github.com/TedKelly561/wobbly-mods.git ~/wobbly-mods-review
+    bash ~/wobbly-mods-review/tools/deck/updater/install-deck-updater.sh
+
+That puts `wobbly-update`, `wobbly-approve` and `wobbly-restore` in `~/.local/bin` (outside the clone, so a pull can't
+change them), saves the old `wobbly-update` in `~/.local/share/wobbly-mods/old-scripts`, and replaces the timer. Then:
+
+    wobbly-approve          # shows the commits and files, flags build-time code, asks you to type yes
+    systemctl --user start wobbly-update.service     # install now (game closed), or wait for the hourly timer
+
+- `wobbly-update` skips while the game runs, builds the approved commit from a `git archive` export, copies only the
+  four mod DLLs and the model files (`.obj`, `.mtl`, `.png`, `pack.txt`, no links) into `BepInEx/plugins/WobblyMods`,
+  keeps the last 3 versions in `BepInEx/WobblyMods-history`, and logs time, old and new commit, changed files and DLL
+  SHA-256 in `~/.local/share/wobbly-mods/update.log` and `history.txt`. Any failed check stops it and logs `FAILED`.
+- `wobbly-restore` puts one of the kept versions back.
+- Last result for the mod's menu: `BepInEx/plugins/WobblyMods/update-status.txt`.
+- The zip route above still works for a first install without internet; the zip's mods are not tied to an approval.
 
 ## What is different on a Deck
 
 - **Saves stay on the Deck** (`<game>/BepInEx/config/WobblyHouse` and `WobblyBuilds`): `[Saves] SaveFolder`
   is empty there, and there is no Google Drive. Houses from the laptop don't appear. The installer never
   touches `BepInEx/config`.
-- **No automatic updates.**
+- **Updates are approved on the Deck** (see "To update").
 - **Slower graphics.** If the Big aquarium is slow: `[Aquarium] JungleTrees` (60, down to 2) in
   `<game>/BepInEx/config/wobblymods.housemenu.cfg`, game closed.
 - Keyboard backups (F1, F2, F3) need a keyboard.

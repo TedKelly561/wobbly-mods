@@ -154,6 +154,14 @@ namespace WobblyMods.HouseMenu
             }
             foreach (string w in warnings) Plugin.Log.LogWarning("House " + slot + ": " + w);
 
+            if (layout.Truncated)
+            {
+                // Cut short (half-synced file, power cut). Leave what's standing alone and don't offer to save over it.
+                Plugin.Log.LogWarning("House " + slot + ": the file says " + layout.DeclaredItems + " things but only " +
+                                      layout.ItemLines + " lines are there; not loading it. Try house" + slot + ".bak1.");
+                return "House " + slot + " looks cut short, so it wasn't loaded. Ask a grown-up to check its .bak1 file.";
+            }
+
             // Older files: model-pack furniture was saved with a hidden half turn, and the redtail with its lift
             // already added, so both came back wrong on every load. They are now placed exactly as saved; take the
             // old extras out once here so old houses come back the way they looked.

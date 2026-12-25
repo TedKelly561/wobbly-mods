@@ -339,11 +339,18 @@ namespace WobblyMods.HouseMenu
         private static float _nextHud;
         private static GUIStyle _hudStyle;
 
+        private static int _hudNextPlayer;
+
+        /// <summary>
+        /// One player per call, round-robin (the plugin calls this about 32 times a second, so each player is still
+        /// refreshed about 4 times a second). Doing all four split-screen players on the same frame made a hitch.
+        /// </summary>
         private static void RefreshHud()
         {
-            for (int i = 0; i < 8; i++)
+            int i = _hudNextPlayer;
+            _hudNextPlayer = (_hudNextPlayer + 1) & 7;
             {
-                if (Tools[i] == Tool.None) { HudTarget[i] = null; continue; }
+                if (Tools[i] == Tool.None) { HudTarget[i] = null; return; }
                 try
                 {
                     string how;
@@ -563,7 +570,7 @@ namespace WobblyMods.HouseMenu
         {
             if (Time.unscaledTime >= _nextHud)
             {
-                _nextHud = Time.unscaledTime + 0.25f;
+                _nextHud = Time.unscaledTime + 0.03f;
                 RefreshHud();
             }
             if (_catfishWorld && Time.unscaledTime >= _nextWorldSweep)

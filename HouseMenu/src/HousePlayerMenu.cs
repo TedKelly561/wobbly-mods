@@ -198,6 +198,17 @@ namespace WobblyMods.HouseMenu
                 _loadItems[slot - 1] = loadPage.MainTab().AddSubPage("House " + slot, confirmLoad);
                 _loadItems[slot - 1].Icon = digit;
             }
+            // The automatic copy (AutoSave.cs). Asks first; the house standing now is kept in a file before it is replaced.
+            var confirmAuto = new MenuPage("Load the autosave?");
+            confirmAuto.MainTab().AsGrid(2);
+            confirmAuto.MainTab().Add("No, keep what's here", () => _session.Menu.Back()).Icon = SymbolIcons.Key("no");
+            confirmAuto.MainTab().Add("Yes, load autosave", () =>
+            {
+                _session.Status = AutoSave.Restore(Player, _session.Undo);
+                _session.Menu.Back();
+                _session.Menu.Back();
+            }).Icon = SymbolIcons.Key("yes");
+            loadPage.MainTab().AddSubPage("Autosave", confirmAuto).Icon = SymbolIcons.Key("load");
             // "(empty)" / "(replace)" on the slot tiles: set now, again right after this player saves, and each time
             // this player's menu opens (see Attach: another player may have saved, or the shared folder come back).
             RefreshSlotLabels();

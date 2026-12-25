@@ -185,6 +185,7 @@ namespace WobblyMods.HouseMenu
                 }
             }
 
+            AutoSave.Tick(Time.unscaledTime);
             _sessions.Update();
             UpdateGamePause();
 

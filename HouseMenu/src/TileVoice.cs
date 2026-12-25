@@ -12,9 +12,9 @@ namespace WobblyMods.HouseMenu
     /// Clips are pre-made spoken WAV files named after the label (see <see cref="TileVoiceNames.Slug"/>) in
     /// BepInEx/plugins/WobblyMods/voice/. A tile with no clip is simply silent. Made by tools/voice/.
     ///
-    /// NOT TESTED IN GAME. Same risk as <see cref="MenuSounds"/>: Wobbly Life may have Unity audio switched off
-    /// (it uses FMOD), in which case this is silent and logs "seems off" once. Playing the clips through FMOD
-    /// is not built yet. Nothing here ever throws into the game.
+    /// NOT TESTED IN GAME. Wobbly Life has Unity audio switched off (it uses FMOD), so clips go through the
+    /// game's FMOD first (<see cref="FmodClips"/>, 2D, every local player hears it) and Unity's AudioSource is only the
+    /// fallback. Nothing here ever throws into the game.
     /// Turn off with the config entry [Sounds] TileVoice = false.
     /// </summary>
     internal static class TileVoice
@@ -50,13 +50,23 @@ namespace WobblyMods.HouseMenu
 
         public static void Attach(PlayerSession session)
         {
-            session.Menu.Feedback += OnFeedback;
-            WriteNamesOnce(session);
+            try
+            {
+                MenuModel menu = session.Menu;
+                menu.Feedback += (feedback, picked) => OnFeedback(feedback, menu);
+                WriteNamesOnce(session);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("Tile voice couldn't attach: " + e.GetType().Name + ": " + e.Message);
+            }
         }
 
-        private static void OnFeedback(MenuFeedback feedback, MenuItem item)
+        private static void OnFeedback(MenuFeedback feedback, MenuModel menu)
         {
             if (!_enabled || _broken) return;
+            try
+            {
             float now = Time.unscaledTime;
             switch (feedback)
             {
@@ -64,7 +74,8 @@ namespace WobblyMods.HouseMenu
                 case MenuFeedback.TabChanged:
                 case MenuFeedback.PageOpened:
                 case MenuFeedback.PageBack:
-                    // The item passed along may be the one just picked; the menu's own focus is read in Tick.
+                    // The menu's focused tile: the menu updates it before raising these (also after a page opens or closes).
+                    MenuItem item = menu.FocusedItem;
                     Gate.Focus(item != null ? item.Label : null, now);
                     break;
                 case MenuFeedback.Closed:
@@ -72,6 +83,12 @@ namespace WobblyMods.HouseMenu
                     Gate.Cancel();
                     Stop();
                     break;
+            }
+            }
+            catch (Exception e)
+            {
+                _broken = true;
+                Plugin.Log.LogWarning("Tile voice switched off: " + e.GetType().Name + ": " + e.Message);
             }
         }
 
@@ -96,10 +113,14 @@ namespace WobblyMods.HouseMenu
         {
             string slug = TileVoiceNames.Slug(label);
             if (slug.Length == 0 || Missing.Contains(slug)) return;
+            string file = Path.Combine(_folder, slug + ".wav");
+            if (!File.Exists(file)) { Missing.Add(slug); return; }
+            // The game's own FMOD first: Unity audio is switched off in Wobbly Life.
+            if (FmodClips.TryPlay(file, _volume)) return;
             AudioClip clip;
             if (!Cache.TryGetValue(slug, out clip))
             {
-                clip = Load(Path.Combine(_folder, slug + ".wav"));
+                clip = Load(file);
                 if (clip == null) { Missing.Add(slug); return; }
                 Cache[slug] = clip;
             }
@@ -113,6 +134,7 @@ namespace WobblyMods.HouseMenu
 
         private static void Stop()
         {
+            FmodClips.Stop();
             try { if (_source != null) _source.Stop(); } catch (Exception) { }
         }
 
@@ -144,7 +166,7 @@ namespace WobblyMods.HouseMenu
                 if (!File.Exists(path)) return null;
                 byte[] b = File.ReadAllBytes(path);
                 if (b.Length < 44 || b[0] != 'R' || b[1] != 'I' || b[2] != 'F' || b[3] != 'F') return null;
-                int channels = 0, rate = 0, bits = 0, format = 0, dataAt = -1, dataLen = 0;
+                int fmtLen = 0, channels = 0, rate = 0, bits = 0, format = 0, dataAt = -1, dataLen = 0;
                 int pos = 12;
                 while (pos + 8 <= b.Length)
                 {
@@ -153,6 +175,8 @@ namespace WobblyMods.HouseMenu
                     int body = pos + 8;
                     if (id == "fmt ")
                     {
+                        fmtLen = Math.Min(len, b.Length - body);
+                        if (fmtLen < 16) break;
                         format = BitConverter.ToInt16(b, body);
                         channels = BitConverter.ToInt16(b, body + 2);
                         rate = BitConverter.ToInt32(b, body + 4);
@@ -167,12 +191,12 @@ namespace WobblyMods.HouseMenu
                     if (len < 0) break;
                     pos = body + len + (len & 1);
                 }
-                if (format != 1 || bits != 16 || channels < 1 || channels > 2 || dataAt < 0 || rate <= 0)
+                if (fmtLen < 16 || format != 1 || bits != 16 || channels < 1 || channels > 2 || dataAt < 0 || rate <= 0)
                 {
                     Plugin.Log.LogWarning("Tile voice: " + Path.GetFileName(path) + " must be 16-bit PCM WAV; skipped.");
                     return null;
                 }
-                int samples = dataLen / 2;
+                int samples = dataLen / (2 * channels) * channels; // whole frames only
                 var f = new float[samples];
                 for (int i = 0; i < samples; i++) f[i] = BitConverter.ToInt16(b, dataAt + i * 2) / 32768f;
                 AudioClip clip = AudioClip.Create("tilevoice-" + Path.GetFileNameWithoutExtension(path), samples / channels, channels, rate, false);
@@ -190,12 +214,12 @@ namespace WobblyMods.HouseMenu
         private static void WriteNamesOnce(PlayerSession session)
         {
             if (_namesWritten || _broken || _folder == null) return;
-            _namesWritten = true;
             try
             {
                 List<string> names = TileVoiceNames.Collect(session.Menu.RootPage);
                 Directory.CreateDirectory(_folder);
                 File.WriteAllLines(Path.Combine(_folder, "tile-names.txt"), names.ToArray());
+                _namesWritten = true;
                 Plugin.Log.LogInfo("Tile voice: " + names.Count + " tile names listed in " + Path.Combine(_folder, "tile-names.txt") + ".");
             }
             catch (Exception e)

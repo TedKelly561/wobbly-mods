@@ -107,8 +107,8 @@ namespace WobblyMods.HouseMenu
         {
             try
             {
-                if (s.Character == null) return; // character already gone: nothing left to put back
-                if (s.GameSetter != null)
+                // A destroyed character component can leave its transform alive, so the transform is still put back.
+                if (s.GameSetter != null && s.Character != null)
                 {
                     if (!GameReflection.CallWith(s.Character, s.GameSetter, PlayerSizes.Normal))
                     {
@@ -133,6 +133,7 @@ namespace WobblyMods.HouseMenu
                 State s = States[i];
                 if (s == null || s.Character != null) continue;
                 // Unity says the old character is destroyed: the new one starts at normal size.
+                Restore(s);
                 States[i] = null;
                 Plugin.Log.LogInfo("PlayerSize: player " + (i + 1) + "'s character was replaced; size reset.");
             }

@@ -181,7 +181,7 @@ namespace WobblyMods.HouseMenu
         {
             get
             {
-                var rooms = new List<string[]> { new[] { SkylarRoom, "sky-monstertruck" }, new[] { HolidayRoom, "hol-holidaytree" } };
+                var rooms = new List<string[]> { new[] { SkylarRoom, "sky-monstertruck" }, new[] { HolidayRoom, "hol-snowman" } };
                 rooms.AddRange(ModelPack.Rooms());
                 return rooms;
             }

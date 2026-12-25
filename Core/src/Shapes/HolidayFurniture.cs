@@ -5,18 +5,18 @@ namespace WobblyMods.Core.Shapes
 {
     /// <summary>
     /// Snow and holiday pieces for Skylar's house, made in code like <see cref="SkylarFurniture"/>: a snowman, a
-    /// holiday tree, a pile of presents, a snow pile and a little snow cat. Her colors (orange and
+    /// pile of presents and a snow pile. (The holiday tree and snow cat were taken out: animals and plants come from
+    /// ready-made models, hub rule 32.) Her colors (orange and
     /// green) lead. Sizes are in meters for a Wobbly (about 1.4 tall). Every piece stands on y = 0, centered on X
     /// and Z, front toward +Z.
     /// </summary>
     public static class HolidayFurniture
     {
-        public static readonly string[] Ids = { "snowman", "holidaytree", "presents", "snowpile", "snowcat" };
+        public static readonly string[] Ids = { "snowman", "presents", "snowpile" };
 
         private static readonly Rgb Snow = new Rgb(245, 248, 255);
         private static readonly Rgb Orange = SkylarFurniture.Orange;
         private static readonly Rgb Green = SkylarFurniture.Green;
-        private static readonly Rgb DarkGreen = new Rgb(30, 110, 50);
         private static readonly Rgb Red = new Rgb(215, 40, 40);
         private static readonly Rgb Gold = new Rgb(255, 205, 40);
         private static readonly Rgb Brown = new Rgb(110, 70, 40);
@@ -28,10 +28,8 @@ namespace WobblyMods.Core.Shapes
             switch (id)
             {
                 case "snowman": return "Snowman";
-                case "holidaytree": return "Holiday tree";
                 case "presents": return "Presents";
                 case "snowpile": return "Snow pile";
-                case "snowcat": return "Snow cat";
                 default: return id;
             }
         }
@@ -42,10 +40,8 @@ namespace WobblyMods.Core.Shapes
             switch (id)
             {
                 case "snowman": Snowman(p); break;
-                case "holidaytree": HolidayTree(p); break;
                 case "presents": Presents(p); break;
                 case "snowpile": SnowPile(p); break;
-                case "snowcat": SnowCat(p); break;
                 default: throw new ArgumentException("Unknown holiday id: " + id, nameof(id));
             }
             return OnTheFloor(p);
@@ -67,23 +63,6 @@ namespace WobblyMods.Core.Shapes
             // Stick arms.
             p.Add(Box(Brown, 0.5f, 0.03f, 0.03f, -0.42f, 0.9f, 0f, Surfaces.Wood));
             p.Add(Box(Brown, 0.5f, 0.03f, 0.03f, 0.42f, 0.9f, 0f, Surfaces.Wood));
-        }
-
-        private static void HolidayTree(List<ColoredMesh> p)
-        {
-            p.Add(Post(Brown, 0.1f, 0.25f, 0f, 0f, 0f, Surfaces.Wood));
-            p.Add(Cone(DarkGreen, 0.62f, 0.7f, 0.2f));
-            p.Add(Cone(Green, 0.48f, 0.6f, 0.58f));
-            p.Add(Cone(DarkGreen, 0.34f, 0.5f, 0.92f));
-            p.Add(Blob(Gold, 0.09f, 0.09f, 0.09f, 0f, 1.45f, 0f));
-            // Ornaments: orange and red balls around the layers.
-            for (int i = 0; i < 6; i++)
-            {
-                double a = i * Math.PI / 3.0;
-                float x = (float)Math.Cos(a), z = (float)Math.Sin(a);
-                p.Add(Blob(i % 2 == 0 ? Orange : Red, 0.06f, 0.06f, 0.06f, 0.4f * x, 0.4f, 0.4f * z));
-                p.Add(Blob(i % 2 == 0 ? Red : Gold, 0.05f, 0.05f, 0.05f, 0.26f * x, 0.8f, 0.26f * z));
-            }
         }
 
         private static void Presents(List<ColoredMesh> p)
@@ -108,25 +87,7 @@ namespace WobblyMods.Core.Shapes
             p.Add(Blob(Snow, 0.3f, 0.2f, 0.3f, -0.35f, 0.18f, 0.2f));
         }
 
-        private static void SnowCat(List<ColoredMesh> p)
-        {
-            // A little cat made of snow (Skylar loves cats): body, head, two ears, a tail, orange scarf.
-            p.Add(Blob(Snow, 0.3f, 0.26f, 0.4f, 0f, 0.26f, 0f));
-            p.Add(Blob(Snow, 0.22f, 0.2f, 0.2f, 0f, 0.62f, 0.3f));
-            p.Add(new ColoredMesh(Shapes.Cone(0.07f, 0.14f, 8).Transformed(One, 0f, 0f, new V3(-0.12f, 0.76f, 0.3f)), Snow));
-            p.Add(new ColoredMesh(Shapes.Cone(0.07f, 0.14f, 8).Transformed(One, 0f, 0f, new V3(0.12f, 0.76f, 0.3f)), Snow));
-            p.Add(Blob(Snow, 0.07f, 0.07f, 0.28f, 0f, 0.4f, -0.46f));
-            p.Add(Blob(Black, 0.025f, 0.025f, 0.025f, -0.08f, 0.66f, 0.49f));
-            p.Add(Blob(Black, 0.025f, 0.025f, 0.025f, 0.08f, 0.66f, 0.49f));
-            p.Add(Post(Orange, 0.17f, 0.06f, 0f, 0.46f, 0.3f, Surfaces.Fabric));
-        }
-
         // ---- Building blocks (same idea as SkylarFurniture) ----
-
-        private static ColoredMesh Cone(Rgb color, float radius, float height, float y)
-        {
-            return new ColoredMesh(Shapes.Cone(radius, height, 16).Transformed(One, 0f, 0f, new V3(0f, y, 0f)), color, Surfaces.Leaves);
-        }
 
         private static ColoredMesh Box(Rgb color, float w, float h, float d, float cx, float cy, float cz, string surface = null)
         {

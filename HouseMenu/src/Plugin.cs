@@ -137,9 +137,24 @@ namespace WobblyMods.HouseMenu
             if (UpdateStatus.Problem != null) Log.LogWarning(UpdateStatus.Problem);
         }
 
-        private bool _pauseErrorLogged;
+        private int _pauseErrors;
 
         private void Update()
+        {
+            // The pause hand-back always runs, even when something else in this frame throws, so a stray
+            // error can never leave the game's controls stuck paused behind a closed menu.
+            try { UpdateBody(); }
+            finally
+            {
+                try { UpdateGamePause(); }
+                catch (System.Exception e)
+                {
+                    if (_pauseErrors++ < 3) Log.LogError("UpdateGamePause: " + e);
+                }
+            }
+        }
+
+        private void UpdateBody()
         {
             MenuSounds.Tick();
             Fun.Tick();
@@ -188,9 +203,7 @@ namespace WobblyMods.HouseMenu
             }
 
             _sessions.Update();
-            // Own guard: if anything above throws or this does, the game must still get its controls back.
-            try { UpdateGamePause(); }
-            catch (System.Exception e) { if (!_pauseErrorLogged) { _pauseErrorLogged = true; Log.LogError("UpdateGamePause: " + e); } }
+
 
             // Item pictures are made in the background, a little each frame, from the first time a menu opens.
             if (_sessions.AnyOpen) Icons.IconCache.Start();

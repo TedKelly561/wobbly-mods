@@ -23,10 +23,10 @@ namespace WobblyMods.Core
         /// <summary>Text that comes right before a secret in the game's log.</summary>
         public static readonly string[] Markers = { "Generated Ticket", "authToken", "SteamTicket", "Session Ticket", "access_token", "refresh_token", "Bearer " };
 
-        /// <summary>The line with any secret replaced by "[removed]". Null stays null.</summary>
         // A long unbroken run of hex digits is a ticket even without a label (e.g. on a continuation line).
         private static readonly Regex HexRun = new Regex("\\b[0-9A-Fa-f]{40,}\\b", RegexOptions.Compiled);
 
+        /// <summary>The line with any secret replaced by "[removed]". Null stays null.</summary>
         public static string Clean(string line)
         {
             if (string.IsNullOrEmpty(line)) return line;

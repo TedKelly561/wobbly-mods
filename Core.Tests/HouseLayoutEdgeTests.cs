@@ -299,4 +299,56 @@ public class HouseLayoutEdgeTests
         Assert.Null(error);
         Assert.Single(back.Items);
     }
+
+    private static HouseLayout ThreeItems()
+    {
+        var h = new HouseLayout();
+        for (int i = 0; i < 3; i++) h.Items.Add(new HouseItem { Id = "bed", X = i, Scale = 1f });
+        return h;
+    }
+
+    private static HouseLayout Read(string text)
+    {
+        string error;
+        return HouseLayout.Load(text, new List<string>(), out error);
+    }
+
+    [Fact]
+    public void CompleteSavedFileIsNotTruncated()
+    {
+        HouseLayout back = Read(ThreeItems().Save());
+        Assert.Equal(3, back.DeclaredItems);
+        Assert.False(back.Truncated);
+    }
+
+    [Fact]
+    public void FileCutAfterTwoItemsIsTruncated()
+    {
+        string text = ThreeItems().Save();
+        string cut = text.Substring(0, text.LastIndexOf("item "));
+        Assert.True(Read(cut).Truncated);
+    }
+
+    [Fact]
+    public void FileCutMidLineIsTruncated()
+    {
+        string text = ThreeItems().Save();
+        Assert.True(Read(text.Substring(0, text.Length - 3)).Truncated);
+    }
+
+    [Fact]
+    public void OldFileWithoutCountStillLoadsAndIsNeverTruncated()
+    {
+        HouseLayout old = Read("wobbly-house 1\nitem bed 0 0 0 0 1\nitem bed 1 0 0 0 1");
+        Assert.Equal(-1, old.DeclaredItems);
+        Assert.False(old.Truncated);
+        Assert.Equal(2, old.Items.Count);
+    }
+
+    [Fact]
+    public void BadLineStillCountsAsALineSoItIsNotCalledTruncated()
+    {
+        string text = ThreeItems().Save().Replace("item bed 1", "item bed oops");
+        Assert.False(Read(text).Truncated);
+    }
 }

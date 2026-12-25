@@ -236,28 +236,47 @@ namespace WobblyMods.HouseMenu
             worn.Customize = GameReflection.Call(character, "GetPlayerCharacterCustomize");
             worn.OriginalColor = original ?? GameReflection.Call(worn.Customize, "GetCharacterColor");
 
-            _fur = fur ?? DefaultFur(id);
-            _layer = layer;
-            Transform headRoot = Root(worn, "Wobbly costume (head)", head, headCenter, facing, unit);
-            Transform hipRoot = Root(worn, "Wobbly costume (body)", hip, hip.position, facing, unit);
-
-            switch (id)
+            try
             {
-                case "cat": Cat(headRoot, hipRoot); break;
-                case "bunny": Bunny(headRoot, hipRoot); break;
-                case "puppy": Puppy(headRoot, hipRoot); break;
-                case "redtail": Redtail(headRoot, hipRoot); break;
-                default: TRex(headRoot, hipRoot); break;
-            }
+                _fur = fur ?? DefaultFur(id);
+                _layer = layer;
+                Transform headRoot = Root(worn, "Wobbly costume (head)", head, headCenter, facing, unit);
+                Transform hipRoot = Root(worn, "Wobbly costume (body)", hip, hip.position, facing, unit);
 
-            bool colored = SetBodyColor(worn.Customize, _fur);
-            bool faceHidden = SetFaceHidden(worn.Customize, true);
-            Plugin.Log.LogInfo("Dress up: player " + (player + 1) + " is a " + NiceName(id) + ". Head radius " + headRadius.ToString("0.00") +
-                               " (" + measured + "), head center " + (headCenter.y - head.position.y).ToString("0.00") + " above the head bone, spine " +
-                               spine.ToString("0.00") + ", size " + _size.Value.ToString("0.00") + ", unit " + unit.ToString("0.00") +
-                               ", head forward " + head.forward.ToString("0.0") + ", head up " + head.up.ToString("0.0") +
-                               ", quarter turns " + _quarterTurns.Value + ", body color " + (colored ? "set" : "NOT set") + ", face " + (faceHidden ? "hidden" : "NOT hidden") + ".");
-            CostumePowers.Give(hipRoot.gameObject, locals[player], character, player);
+                switch (id)
+                {
+                    case "cat": Cat(headRoot, hipRoot); break;
+                    case "bunny": Bunny(headRoot, hipRoot); break;
+                    case "puppy": Puppy(headRoot, hipRoot); break;
+                    case "redtail": Redtail(headRoot, hipRoot); break;
+                    default: TRex(headRoot, hipRoot); break;
+                }
+
+                bool colored = SetBodyColor(worn.Customize, _fur);
+                bool faceHidden = SetFaceHidden(worn.Customize, true);
+                Plugin.Log.LogInfo("Dress up: player " + (player + 1) + " is a " + NiceName(id) + ". Head radius " + headRadius.ToString("0.00") +
+                                   " (" + measured + "), head center " + (headCenter.y - head.position.y).ToString("0.00") + " above the head bone, spine " +
+                                   spine.ToString("0.00") + ", size " + _size.Value.ToString("0.00") + ", unit " + unit.ToString("0.00") +
+                                   ", head forward " + head.forward.ToString("0.0") + ", head up " + head.up.ToString("0.0") +
+                                   ", quarter turns " + _quarterTurns.Value + ", body color " + (colored ? "set" : "NOT set") + ", face " + (faceHidden ? "hidden" : "NOT hidden") + ".");
+                CostumePowers.Give(hipRoot.gameObject, locals[player], character, player);
+            }
+            catch (Exception)
+            {
+                // Half a costume is worse than none: take the parts off and put her colour and face back, then
+                // let Wear report "got stuck" (before, the parts stayed on and TakeOff said "not wearing").
+                RemoveParts(worn);
+                try
+                {
+                    if (worn.Customize != null)
+                    {
+                        if (worn.OriginalColor is Color) SetBodyColor(worn.Customize, (Color)worn.OriginalColor);
+                        SetFaceHidden(worn.Customize, false);
+                    }
+                }
+                catch (Exception) { }
+                throw;
+            }
             return worn;
         }
 

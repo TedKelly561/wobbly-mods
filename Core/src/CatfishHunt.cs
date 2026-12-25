@@ -60,16 +60,16 @@ namespace WobblyMods.Core
         /// <summary>A place on this floor that is clear of the ramps and bounce pads, and not on top of another catfish.</summary>
         private HuntSpot PickSpot(Random rng, int floor)
         {
-            float x = 0f, z = 0f;
+            float x = -20f + floor * 3f, z = 18f;   // known-open fallback if every try fails
             for (int tries = 0; tries < 80; tries++)
             {
-                x = ((float)rng.NextDouble() - 0.5f) * (HalfX * 2f - 8f);
-                z = ((float)rng.NextDouble() - 0.5f) * (HalfZ * 2f - 8f);
-                if (!Open(x, z)) continue;
+                float tx = ((float)rng.NextDouble() - 0.5f) * (HalfX * 2f - 8f);
+                float tz = ((float)rng.NextDouble() - 0.5f) * (HalfZ * 2f - 8f);
+                if (!Open(tx, tz)) continue;
                 bool crowded = false;
                 foreach (HuntSpot s in _spots)
-                    if (s.Floor == floor && Dist(s.X, s.Y, s.Z, x, floor * FloorHeight, z) < 9f) crowded = true;
-                if (!crowded) break;
+                    if (s.Floor == floor && Dist(s.X, s.Y, s.Z, tx, floor * FloorHeight, tz) < 9f) crowded = true;
+                if (!crowded) { x = tx; z = tz; break; }
             }
             return new HuntSpot { X = x, Z = z, Floor = floor, Y = floor * FloorHeight };
         }
@@ -187,7 +187,7 @@ namespace WobblyMods.Core
             IList<int> leaders = Leaders(players);
             if (leaders.Count == 0) return "All the catfish went home.";
             if (leaders.Count == 1) return "All found! Player " + (leaders[0] + 1) + " found the most!";
-            return "All found! It's a tie. Everyone wins!";
+            return "All found! It's a tie. Good hunting, everyone!";
         }
 
         private static float Dist(float ax, float ay, float az, float bx, float by, float bz)

@@ -42,6 +42,7 @@ namespace WobblyMods.HouseMenu.Tanks
                 _hunt = new CatfishHunt(Environment.TickCount ^ (_round * 7919), FishCount);
                 var go = new GameObject("Catfish hunt");
                 _driver = go.AddComponent<HuntDriver>();
+                if (_driver == null) { UnityEngine.Object.Destroy(go); _hunt = null; return "The catfish are too shy today."; }
                 _driver.Begin(_hunt, aquarium.transform);
                 Cue("start", aquarium.transform.position);
                 Plugin.Log.LogInfo("Catfish hunt: " + _hunt.Total + " catfish hidden in the Big aquarium (seed " + _hunt.Seed + ").");
@@ -66,8 +67,8 @@ namespace WobblyMods.HouseMenu.Tanks
 
         public static string Stop()
         {
-            bool was = Running;
-            if (_driver != null) UnityEngine.Object.Destroy(_driver.gameObject);
+            bool was = _hunt != null;
+            if (_driver != null) { _driver.gameObject.SetActive(false); UnityEngine.Object.Destroy(_driver.gameObject); }
             _driver = null;
             _hunt = null;
             return was ? "The catfish swam home." : "No hunt to stop.";
@@ -75,12 +76,18 @@ namespace WobblyMods.HouseMenu.Tanks
 
         internal static void Cue(string name, Vector3 at)
         {
-            try { if (SoundCue != null) SoundCue(name, at); }
-            catch (Exception e) { Plugin.Log.LogWarning("Catfish hunt sound cue '" + name + "' failed: " + e.Message); }
+            Action<string, Vector3> handlers = SoundCue;
+            if (handlers == null) return;
+            foreach (Delegate d in handlers.GetInvocationList())
+            {
+                try { ((Action<string, Vector3>)d)(name, at); }
+                catch (Exception e) { Plugin.Log.LogWarning("Catfish hunt sound cue '" + name + "' failed: " + e.Message); }
+            }
         }
 
         internal static Vector3? LocalPosition(int player, Transform space)
         {
+            if (space == null || player < 0 || player >= CatfishHunt.MaxPlayers) return null;
             Vector3? world = GameBindings.CharacterPosition(player);
             return world.HasValue ? (Vector3?)space.InverseTransformPoint(world.Value) : null;
         }
@@ -93,6 +100,7 @@ namespace WobblyMods.HouseMenu.Tanks
             private readonly float[] _nextHot = new float[CatfishHunt.MaxPlayers];
             private float _nextCheck;
             private float _doneAt = -1f;
+            private bool _done;
             public Transform Space { get; private set; }
 
             public int PlayerCount()
@@ -134,7 +142,7 @@ namespace WobblyMods.HouseMenu.Tanks
                     fish.transform.localPosition = new Vector3(s.X, s.Y + 0.35f + up, s.Z);
                 }
 
-                if (_doneAt > 0f)
+                if (_done)
                 {
                     if (Time.time > _doneAt + 25f) CatfishHuntGame.Stop();
                     return;
@@ -166,26 +174,29 @@ namespace WobblyMods.HouseMenu.Tanks
                 Plugin.Log.LogInfo("Catfish hunt: player " + (player + 1) + " found catfish " + (index + 1) + " (" + _game.FoundCount + " of " + _game.Total + ").");
                 if (_game.IsDone)
                 {
+                    _done = true;
                     _doneAt = Time.time;
-                    MakeLabel(Space, _game.FinishLine(players), 22f);
+                    MakeLabel(Space, _game.FinishLine(players), 22f, 25f);
                     Cue("done", world);
                     Plugin.Log.LogInfo("Catfish hunt: finished. " + _game.StatusFor(0, players));
                 }
             }
 
-            private static void MakeLabel(Transform parent, string text, float height = 1.6f)
+            private static void MakeLabel(Transform parent, string text, float height = 1.6f, float life = 20f)
             {
                 var go = new GameObject("Hunt label");
                 go.transform.SetParent(parent, false);
                 go.transform.localPosition = new Vector3(0f, height, 0f);
                 var mesh = go.AddComponent<TextMesh>();
+                mesh.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                mesh.GetComponent<MeshRenderer>().sharedMaterial = mesh.font.material;
                 mesh.text = text;
                 mesh.anchor = TextAnchor.MiddleCenter;
                 mesh.characterSize = 0.18f;
                 mesh.fontSize = 60;
                 mesh.color = new Color(1f, 0.85f, 0.15f);
                 go.AddComponent<FaceCamera>();
-                UnityEngine.Object.Destroy(go, 20f);
+                UnityEngine.Object.Destroy(go, life);
             }
         }
 

@@ -73,7 +73,7 @@ namespace WobblyMods.HouseMenu
                 return "Nothing placed yet to save.";
             }
             string text = layout.Save() + PlacedAsGivenMark + "\n";
-            string things = " (" + layout.Items.Count + " things)";
+            string things = " (" + layout.SavableCount + " things)";
 
             // The shared folder first, checked right now (not just when the game started).
             string shared = SharedPath(slot);

@@ -58,6 +58,17 @@ namespace WobblyMods.Core
             get { return DeclaredItems >= 0 && (ItemLines < DeclaredItems || CutOffEnd); }
         }
 
+        /// <summary>How many items Save will really write (ids with spaces or no id are left out).</summary>
+        public int SavableCount
+        {
+            get
+            {
+                int n = 0;
+                foreach (HouseItem it in Items) if (!string.IsNullOrEmpty(it.Id) && it.Id.IndexOf(' ') < 0) n++;
+                return n;
+            }
+        }
+
         public string Save()
         {
             var sb = new StringBuilder();

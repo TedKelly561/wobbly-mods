@@ -117,8 +117,14 @@ namespace WobblyMods.HouseMenu
                     "May be silent if the game has Unity audio switched off (it uses FMOD); the log says which.").Value,
                 Config.Bind("Sounds", "MenuSoundVolume", 0.6f, "Menu sound volume, 0 to 1.").Value);
 
+            TileVoice.Init(
+                Config.Bind("Sounds", "TileVoice", true,
+                    "Say a menu tile's name aloud when you rest on it (needs clips in plugins/WobblyMods/voice; silent without them).").Value,
+                Config.Bind("Sounds", "TileVoiceVolume", 0.9f, "Tile voice volume, 0 to 1.").Value);
+
             _sessions = new SessionManager(HousePlayerMenu.BuildRootPage);
             _sessions.PlayerJoined += MenuSounds.Attach;
+            _sessions.PlayerJoined += TileVoice.Attach;
             _sessions.PlayerJoined += HousePlayerMenu.Attach;
             _sessions.ActionFailed += (s, e) => Log.LogError("Player " + (s.PlayerIndex + 1) + " menu action failed: " + e);
             _sessions.PlayerJoined += s => s.Undo.RevertFailed += (what, e) =>
@@ -140,6 +146,7 @@ namespace WobblyMods.HouseMenu
         private void Update()
         {
             MenuSounds.Tick();
+            TileVoice.Tick();
             Fun.Tick();
             MenuCheck.Tick();
             if (Input.GetKeyDown(KeyCode.F3)) Log.LogInfo(WorldCopy.Probe(0));

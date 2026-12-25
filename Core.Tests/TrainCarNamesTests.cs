@@ -9,6 +9,8 @@ namespace WobblyMods.Core.Tests
         [InlineData("Train_Engine(Clone)")]
         [InlineData("Train_Carriage_02")]
         [InlineData("Locomotive")]
+        [InlineData("Train_Rail_Car")]
+        [InlineData("Train_Quiet_Car")]
         [InlineData("PassengerWagon")]
         public void WholeCars_Match(string name) => Assert.True(TrainCarNames.LooksLikeCar(name));
 

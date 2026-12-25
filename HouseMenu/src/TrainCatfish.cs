@@ -161,9 +161,14 @@ namespace WobblyMods.HouseMenu
         {
             var kids = new List<Transform>();
             TopMatches(t, matches, kids);
-            if (kids.Count >= 2 && depth < 4)
+            if (kids.Count >= 2)
             {
-                foreach (Transform k in kids) Expand(k, matches, cars, depth + 1);
+                // Past the depth cap the nearest matches are taken as the cars, never the container.
+                foreach (Transform k in kids)
+                {
+                    if (depth < 4) Expand(k, matches, cars, depth + 1);
+                    else cars.Add(k.gameObject);
+                }
             }
             else
             {

@@ -13,9 +13,9 @@ namespace WobblyMods.Core
             { "train", "locomotive", "carriage", "wagon", "railcar", "rail_car", "boxcar", "caboose", "tender" };
 
         private static readonly string[] PartWords =
-            { "wheel", "bogie", "bogey", "door", "seat", "light", "lamp", "window", "glass", "track", "rail_", "station",
+            { "wheel", "bogie", "bogey", "door", "seat", "light", "lamp", "window", "glass", "track", "station",
               "signal", "bridge", "coupl", "link", "smoke", "steam", "particle", "collider", "trigger", "audio", "sound",
-              "decal", "shadow", "ui", "label", "icon", "sign", "ticket", "stop", "gate", "barrier", "crossing" };
+              "decal", "shadow", "label", "icon", "ticket", "stop", "gate", "barrier", "crossing" };
 
         /// <summary>True if the name looks like a whole train car.</summary>
         public static bool LooksLikeCar(string name)

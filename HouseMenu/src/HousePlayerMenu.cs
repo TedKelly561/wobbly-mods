@@ -135,6 +135,7 @@ namespace WobblyMods.HouseMenu
                     tab.AddSubPage("Dress up", DressUpPage()).Icon = SymbolIcons.Key("shirt");
                     tab.Add("Catfish car!", () => { _session.Status = CatfishRide.Toggle(Player); }).Icon = SymbolIcons.Key("fish");
                     tab.Add("Turn catfish", () => { _session.Status = CatfishRide.Flip(Player); }).Icon = SymbolIcons.Key("turn");
+                    tab.Add("Catfish train!", () => { _session.Status = TrainCatfish.Toggle(); }).Icon = SymbolIcons.Key("fish");
                 }
                 foreach (CatalogItem item in FurnitureCatalog.InCategory(category))
                 {

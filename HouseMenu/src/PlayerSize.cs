@@ -57,13 +57,14 @@ namespace WobblyMods.HouseMenu
 
             int i = player & 7;
             State s = States[i];
-            Component character = CharacterOf(player);
-            if (character == null) return "Can't find your character yet.";
-
             try
             {
+                Component character = CharacterOf(player);
+                if (character == null) return "Can't find your character yet.";
+
                 if (s == null || s.Character != character)
                 {
+                    if (s != null) Restore(s); // the old one may still be alive: put it back before forgetting it
                     // New character (first use, or after a respawn): the old record no longer applies.
                     s = new State { Character = character, Root = character.transform, OriginalScale = character.transform.localScale };
                     States[i] = s;
@@ -107,7 +108,14 @@ namespace WobblyMods.HouseMenu
             try
             {
                 if (s.Character == null) return; // character already gone: nothing left to put back
-                if (s.GameSetter != null) GameReflection.CallWith(s.Character, s.GameSetter, PlayerSizes.Normal);
+                if (s.GameSetter != null)
+                {
+                    if (!GameReflection.CallWith(s.Character, s.GameSetter, PlayerSizes.Normal))
+                    {
+                        Plugin.Log.LogWarning("PlayerSize: the game's size call failed while putting size back; trying the transform.");
+                        if (s.Root != null) s.Root.localScale = s.OriginalScale;
+                    }
+                }
                 else if (s.Root != null) s.Root.localScale = s.OriginalScale;
             }
             catch (Exception e)

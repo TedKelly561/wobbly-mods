@@ -109,6 +109,27 @@ namespace WobblyMods.HouseMenu.Build
         // Until the first block goes down, the grid's height follows the ground in front of the player,
         // so blocks sit on the floor instead of up to a metre above or below it.
         private bool _gridLocked;
+        private int _gridOwner = -1;
+        private float _gridOwnerSeen;
+        private static readonly RaycastHit[] GroundHits = new RaycastHit[16];
+        private static Type _characterType;
+
+        /// <summary>The nearest floor under the start point, ignoring other players standing in the way.</summary>
+        private static bool GroundBelow(Vector3 start, out RaycastHit best)
+        {
+            best = default(RaycastHit);
+            int n = Physics.RaycastNonAlloc(start, Vector3.down, GroundHits, 15f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            if (_characterType == null) _characterType = GameReflection.FindType("PlayerCharacter");
+            bool found = false;
+            for (int i = 0; i < n; i++)
+            {
+                RaycastHit h = GroundHits[i];
+                if (h.collider == null) continue;
+                if (_characterType != null && h.collider.GetComponentInParent(_characterType) != null) continue;
+                if (!found || h.distance < best.distance) { best = h; found = true; }
+            }
+            return found;
+        }
 
         private BuildWorld()
         {
@@ -266,7 +287,7 @@ namespace WobblyMods.HouseMenu.Build
             float surfaceY;
             RaycastHit hit;
             Vector3 rayStart = new Vector3(spot.x, origin.y + 1.2f, spot.z);
-            if (Physics.Raycast(rayStart, Vector3.down, out hit, 15f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            if (GroundBelow(rayStart, out hit))
             {
                 surfaceY = hit.point.y;
             }
@@ -275,8 +296,14 @@ namespace WobblyMods.HouseMenu.Build
                 surfaceY = origin.y;
             }
 
-            if (!_gridLocked)
+            // Only one player at a time sets the unlocked grid's height, or two players standing at different
+            // heights made the origin flip every frame. Another player may take over once the first stops aiming.
+            float nowT = Time.unscaledTime;
+            bool mayAim = !_gridLocked && (_gridOwner < 0 || _gridOwner == p.Index || nowT - _gridOwnerSeen > 1f);
+            if (mayAim)
             {
+                _gridOwner = p.Index;
+                _gridOwnerSeen = nowT;
                 // Round to a centimetre so the saved origin stays tidy.
                 _grid = new GridSettings(_grid.CellSize, new Vec3(0f, Mathf.Round(surfaceY * 100f) / 100f, 0f));
             }
@@ -568,6 +595,7 @@ namespace WobblyMods.HouseMenu.Build
             float next = PieceSizes[(i + 1) % PieceSizes.Length];
             _grid = new GridSettings(next, _grid.Origin);
             _gridLocked = false;
+            _gridOwner = -1;
             // Undo steps remember cells, not metres: after "Clear build", "Undo build" would bring the old
             // build back at the new size (and on a grid that still follows the ground). So forget them here.
             _editor.ClearAllHistory();

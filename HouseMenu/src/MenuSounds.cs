@@ -56,35 +56,36 @@ namespace WobblyMods.HouseMenu
         /// <summary>Hooks one player's menu so its moves, picks and tab changes make sounds.</summary>
         public static void Attach(PlayerSession session)
         {
-            session.Menu.Feedback += OnFeedback;
+            int player = session.PlayerIndex;
+            session.Menu.Feedback += (feedback, item) => OnFeedback(feedback, item, player);
         }
 
-        public static void OnFeedback(MenuFeedback feedback, MenuItem item)
+        public static void OnFeedback(MenuFeedback feedback, MenuItem item, int player = -1)
         {
             switch (feedback)
             {
                 case MenuFeedback.Moved:
-                    Play(MenuSound.Tick);
+                    Play(MenuSound.Tick, player);
                     break;
                 case MenuFeedback.TabChanged:
                 case MenuFeedback.Opened:
-                    Play(MenuSound.Chime);
+                    Play(MenuSound.Chime, player);
                     break;
                 case MenuFeedback.Selected:
                     Play(item != null && item.Icon != null && item.Icon.StartsWith("sym:undo", StringComparison.Ordinal)
-                        ? MenuSound.Swish : MenuSound.Pop);
+                        ? MenuSound.Swish : MenuSound.Pop, player);
                     break;
                 case MenuFeedback.PageOpened:
-                    Play(MenuSound.Pop);
+                    Play(MenuSound.Pop, player);
                     break;
                 case MenuFeedback.PageBack:
                 case MenuFeedback.Closed:
-                    Play(MenuSound.Swish);
+                    Play(MenuSound.Swish, player);
                     break;
             }
         }
 
-        public static void Play(MenuSound sound)
+        public static void Play(MenuSound sound, int player = -1)
         {
             if (!_enabled) return;
             float now = Time.unscaledTime;
@@ -92,7 +93,7 @@ namespace WobblyMods.HouseMenu
             _lastPlayed = now;
 
             // The game's own sounds through FMOD first (Unity audio is off in Wobbly Life: test 14).
-            if (FmodSounds.TryPlay(sound)) return;
+            if (FmodSounds.TryPlay(sound, player)) return;
             if (_broken) return;
 
             try

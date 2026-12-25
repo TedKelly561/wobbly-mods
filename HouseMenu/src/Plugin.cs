@@ -162,7 +162,7 @@ namespace WobblyMods.HouseMenu
                     if (!Fun.GameControlsOn(pair.Key)) continue;
                     string shot = Fun.Fire(pair.Key, menu != null ? menu.Undo : null);
                     Log.LogInfo("Player " + (pair.Key + 1) + " fun tool: " + shot);
-                    MenuSounds.Play(MenuSound.Pop);
+                    MenuSounds.Play(MenuSound.Pop, pair.Key);
                     continue;
                 }
                 if (pair.Value.QuickUndoHeld && Build.BuildWorld.Instance != null)
@@ -171,7 +171,7 @@ namespace WobblyMods.HouseMenu
                     if (removed != null)
                     {
                         Log.LogInfo("Player " + (pair.Key + 1) + " hold-LB remove: " + removed);
-                        MenuSounds.Play(MenuSound.Swish);
+                        MenuSounds.Play(MenuSound.Swish, pair.Key);
                     }
                 }
                 if ((pair.Value.QuickPlaceTapped || pair.Value.QuickUndoTapped) && Build.BuildWorld.Instance != null)
@@ -180,7 +180,7 @@ namespace WobblyMods.HouseMenu
                     if (said != null)
                     {
                         Log.LogInfo("Player " + (pair.Key + 1) + " quick build: " + said);
-                        MenuSounds.Play(pair.Value.QuickPlaceTapped ? MenuSound.Pop : MenuSound.Swish);
+                        MenuSounds.Play(pair.Value.QuickPlaceTapped ? MenuSound.Pop : MenuSound.Swish, pair.Key);
                     }
                 }
             }

@@ -105,6 +105,7 @@ namespace WobblyMods.HouseMenu
                         }).Icon = WorldCopy.IconKey(slot);
                     }
                     tab.AddSubPage("My copies", copies).Icon = SymbolIcons.Key("load");
+                    tab.AddSubPage("Favorites", FavoritesMenu.Create(_session, Spawn)).Icon = SymbolIcons.Key("star");
                     // All the rest of the game's furniture, one page per room (a photo of one item is the room's picture).
                     foreach (string[] room in FurnitureCatalog.Rooms)
                     {

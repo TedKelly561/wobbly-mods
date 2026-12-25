@@ -55,7 +55,15 @@ namespace WobblyMods.HouseMenu
                 Plugin.Log.LogError("Autosave: couldn't keep the current house before loading the autosave, so nothing was loaded: " + e);
                 return "Couldn't keep your house safe first, so nothing was changed.";
             }
-            return HouseSave.Load(0, playerIndex, undo);
+            try
+            {
+                return HouseSave.Load(0, playerIndex, undo);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("Autosave: loading the autosave failed: " + e);
+                return "Couldn't load the autosave. Your house before it is kept in a backup file.";
+            }
         }
 
         public static void Tick(float now)

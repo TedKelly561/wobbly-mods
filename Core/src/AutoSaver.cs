@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 
 namespace WobblyMods.Core
 {
@@ -23,7 +24,7 @@ namespace WobblyMods.Core
     /// Saves a house by itself every so often, to a file of its own (never one of the numbered slots Skylar
     /// saves to by hand). Pure C#, no Unity, so it is unit-tested. The rules that keep her house safe:
     /// - it only writes when something changed, and never writes an empty house;
-    /// - a sudden drop to less than half of the things last saved is held until it has looked exactly the same for
+    /// - a sudden drop to under three quarters of the things last saved is held until it has looked exactly the same for
     ///   <see cref="HoldRounds"/> checks in a row (a house still being put back after a load looks small and keeps
     ///   growing; this is not a guarantee against a load that stalls for minutes, which is why 10 backups are kept);
     /// - writing goes through <see cref="SaveFiles.WriteWithBackups"/>, so a power cut can't leave half a file and
@@ -88,6 +89,24 @@ namespace WobblyMods.Core
             return n;
         }
 
+        /// <summary>The copy kept of the autosave as it was before a much smaller house replaced it (a stalled load can look like a real delete).</summary>
+        public static string BiggerPath(string path)
+        {
+            return path + ".bigger";
+        }
+
+        private static void KeepBigger(string path)
+        {
+            try
+            {
+                if (File.Exists(path)) File.Copy(path, BiggerPath(path), true);
+            }
+            catch (Exception)
+            {
+                // Only an extra copy; the normal backups still happen.
+            }
+        }
+
         /// <summary>
         /// One check. Call when <see cref="Due"/>; text is the house as it is now (null or empty = nothing placed),
         /// count how many things it holds, path the autosave file.
@@ -109,7 +128,7 @@ namespace WobblyMods.Core
                 _heldSeen = 0;
                 return AutoSaveResult.Unchanged;
             }
-            if (_lastCount >= 4 && count * 2 < _lastCount)
+            if (_lastCount >= 4 && count * 4 < _lastCount * 3)
             {
                 if (text != _heldText)
                 {
@@ -121,6 +140,7 @@ namespace WobblyMods.Core
                     _heldSeen++;
                 }
                 if (_heldSeen < HoldRounds) return AutoSaveResult.Held; // unchanged for HoldRounds checks: things really were deleted
+                KeepBigger(path);
             }
 
             try

@@ -76,6 +76,7 @@ public class AutoSaverTests : IDisposable
         Assert.Equal(AutoSaveResult.Held, s.Offer(300, Auto(), House(6), 6));
         Assert.Equal(AutoSaveResult.Saved, s.Offer(360, Auto(), House(6), 6));
         Assert.Equal(House(20), File.ReadAllText(SaveFiles.BackupPath(Auto(), 1)));
+        Assert.Equal(House(20), File.ReadAllText(AutoSaver.BiggerPath(Auto())));
     }
 
     [Fact]

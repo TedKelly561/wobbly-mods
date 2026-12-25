@@ -165,7 +165,7 @@ namespace WobblyMods.HouseMenu
             {
                 if (!File.Exists(path)) return null;
                 byte[] b = File.ReadAllBytes(path);
-                if (b.Length < 44 || b[0] != 'R' || b[1] != 'I' || b[2] != 'F' || b[3] != 'F') return null;
+                if (b.Length < 44 || b[0] != 'R' || b[1] != 'I' || b[2] != 'F' || b[3] != 'F' || b[8] != 'W' || b[9] != 'A' || b[10] != 'V' || b[11] != 'E') return null;
                 int fmtLen = 0, channels = 0, rate = 0, bits = 0, format = 0, dataAt = -1, dataLen = 0;
                 int pos = 12;
                 while (pos + 8 <= b.Length)

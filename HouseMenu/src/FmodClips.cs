@@ -55,10 +55,15 @@ namespace WobblyMods.HouseMenu
 
                 var play = new object[] { sound, (_channelGroupType.IsValueType ? Activator.CreateInstance(_channelGroupType) : null), false, null };
                 object played = _playSound.Invoke(_core, play);
-                if (!IsOk(played)) return false;
+                if (!IsOk(played))
+                {
+                    Plugin.Log.LogWarning("Tile voice (FMOD): playSound failed: " + played);
+                    return false;
+                }
                 _channel = play[3];
                 MethodInfo setVolume = _channel.GetType().GetMethod("setVolume", new[] { typeof(float) });
-                if (setVolume != null) setVolume.Invoke(_channel, new object[] { volume });
+                try { if (setVolume != null) setVolume.Invoke(_channel, new object[] { volume }); }
+                catch (Exception) { } // already playing: keep going at the clip's own volume
                 return true;
             }
             catch (Exception e)

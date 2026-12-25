@@ -344,6 +344,8 @@ namespace WobblyMods.HouseMenu
             grid.Add("Redtail pet", () => { _session.Status = Fun.TogglePet(Player); }).Icon = SymbolIcons.Key("fish");
             grid.Add("Catfish parade", () => { _session.Status = Fun.ToggleParade(Player); }).Icon = SymbolIcons.Key("parade");
             grid.Add("Every car a catfish", () => { _session.Status = Fun.ToggleCatfishWorld(); }).Icon = SymbolIcons.Key("redtail");
+            grid.Add("Find the catfish", () => { _session.Status = Tanks.CatfishHuntGame.StartOrHint(Player); }).Icon = SymbolIcons.Key("fish");
+            grid.Add("Stop the hunt", () => { _session.Status = Tanks.CatfishHuntGame.Stop(); }).Icon = SymbolIcons.Key("trash");
             grid.Add("Floatier (less gravity)", () => { _session.Status = Fun.Gravity(1); }).Icon = SymbolIcons.Key("up");
             grid.Add("Heavier (more gravity)", () => { _session.Status = Fun.Gravity(-1); }).Icon = SymbolIcons.Key("down");
             grid.Add("Normal gravity", () => { _session.Status = Fun.Gravity(0); }).Icon = SymbolIcons.Key("tofloor");

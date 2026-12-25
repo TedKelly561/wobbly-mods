@@ -100,12 +100,12 @@ namespace WobblyMods.Core.Shapes
 
         private static ColoredMesh Post(Rgb color, float radius, float height, float x, float y, float z, string surface = null)
         {
-            return new ColoredMesh(Shapes.Cylinder(radius, height, 16).Transformed(One, 0f, 0f, new V3(x, y, z)), color, surface);
+            return new ColoredMesh(Shapes.Cylinder(radius, height, 32).Transformed(One, 0f, 0f, new V3(x, y, z)), color, surface);
         }
 
         private static ColoredMesh Blob(Rgb color, float rx, float ry, float rz, float x, float y, float z, string surface = null)
         {
-            return new ColoredMesh(Shapes.Ellipsoid(new V3(rx, ry, rz), 18, 10).Transformed(One, 0f, 0f, new V3(x, y, z)), color, surface);
+            return new ColoredMesh(Shapes.Ellipsoid(new V3(rx, ry, rz), 40, 24).Transformed(One, 0f, 0f, new V3(x, y, z)), color, surface);
         }
 
         private static List<ColoredMesh> OnTheFloor(List<ColoredMesh> parts)

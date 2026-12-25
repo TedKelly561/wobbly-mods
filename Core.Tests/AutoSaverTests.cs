@@ -64,16 +64,17 @@ public class AutoSaverTests : IDisposable
     }
 
     [Fact]
-    public void HalfLoadedHouseIsHeldThenSavedWhenItIsReallySmaller()
+    public void HalfLoadedHouseIsHeldUntilItHasLookedTheSameThreeTimes()
     {
         var s = new AutoSaver(60, 5);
         s.Offer(60, Auto(), House(20), 20);
         Assert.Equal(AutoSaveResult.Held, s.Offer(120, Auto(), House(3), 3));
+        Assert.Equal(AutoSaveResult.Held, s.Offer(180, Auto(), House(3), 3));
         Assert.Equal(House(20), File.ReadAllText(Auto()));
-        // Still loading: grew a bit, so it is a different text and still not 'stable' small... it is above half? no, held again
-        Assert.Equal(AutoSaveResult.Held, s.Offer(180, Auto(), House(6), 6));
-        // The same small house twice in a row: things really were deleted.
-        Assert.Equal(AutoSaveResult.Saved, s.Offer(240, Auto(), House(6), 6));
+        // Still growing: starts counting again.
+        Assert.Equal(AutoSaveResult.Held, s.Offer(240, Auto(), House(6), 6));
+        Assert.Equal(AutoSaveResult.Held, s.Offer(300, Auto(), House(6), 6));
+        Assert.Equal(AutoSaveResult.Saved, s.Offer(360, Auto(), House(6), 6));
         Assert.Equal(House(20), File.ReadAllText(SaveFiles.BackupPath(Auto(), 1)));
     }
 

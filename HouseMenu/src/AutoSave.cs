@@ -76,11 +76,19 @@ namespace WobblyMods.HouseMenu
             string path = HouseSave.SlotPath(0);
             if (!_seeded)
             {
-                _seeded = true;
                 try
                 {
                     // How big the last autosave was, so a house that is still being put back after a load isn't mistaken for a small one.
-                    if (File.Exists(path)) House.Seed(AutoSaver.CountLines(File.ReadAllText(path)));
+                    if (File.Exists(path))
+                    {
+                        int items = 0;
+                        foreach (string line in File.ReadAllText(path).Split('\n'))
+                        {
+                            if (line.StartsWith("item ", StringComparison.Ordinal)) items++;
+                        }
+                        House.Seed(items);
+                    }
+                    _seeded = true; // only once it worked, so a hiccup at start is tried again next round
                 }
                 catch (Exception e)
                 {
@@ -111,7 +119,7 @@ namespace WobblyMods.HouseMenu
             }
             else if (r == AutoSaveResult.Held)
             {
-                Plugin.Log.LogInfo("Autosave: " + what + " has far fewer things than the last autosave (" + count + "); waiting one round before replacing it.");
+                Plugin.Log.LogInfo("Autosave: " + what + " has far fewer things than the last autosave (" + count + "); waiting until it has looked the same for a few rounds before replacing it.");
             }
             else if (r == AutoSaveResult.Failed && saver.LastError != lastError)
             {

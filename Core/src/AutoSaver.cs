@@ -23,8 +23,9 @@ namespace WobblyMods.Core
     /// Saves a house by itself every so often, to a file of its own (never one of the numbered slots Skylar
     /// saves to by hand). Pure C#, no Unity, so it is unit-tested. The rules that keep her house safe:
     /// - it only writes when something changed, and never writes an empty house;
-    /// - a sudden drop to less than half of the things last saved is held for one more round before it is
-    ///   written (a house that is still being put back after a load looks small for a moment);
+    /// - a sudden drop to less than half of the things last saved is held until it has looked exactly the same for
+    ///   <see cref="HoldRounds"/> checks in a row (a house still being put back after a load looks small and keeps
+    ///   growing; this is not a guarantee against a load that stalls for minutes, which is why 10 backups are kept);
     /// - writing goes through <see cref="SaveFiles.WriteWithBackups"/>, so a power cut can't leave half a file and
     ///   the last several autosaves are kept;
     /// - any error is caught and kept in <see cref="LastError"/>; the game is never interrupted.
@@ -37,6 +38,10 @@ namespace WobblyMods.Core
         private string _lastText;
         private int _lastCount;
         private string _heldText;
+        private int _heldSeen;
+
+        /// <summary>How many checks in a row a much smaller house must look exactly the same before it is believed.</summary>
+        public const int HoldRounds = 3;
 
         /// <param name="intervalSeconds">Time between checks.</param>
         /// <param name="generations">How many older autosaves to keep (.bak1 is newest).</param>
@@ -95,17 +100,27 @@ namespace WobblyMods.Core
             if (string.IsNullOrEmpty(text) || count <= 0)
             {
                 _heldText = null;
+                _heldSeen = 0;
                 return AutoSaveResult.Empty;
             }
             if (text == _lastText)
             {
                 _heldText = null;
+                _heldSeen = 0;
                 return AutoSaveResult.Unchanged;
             }
-            if (_lastCount >= 4 && count * 2 < _lastCount && text != _heldText)
+            if (_lastCount >= 4 && count * 2 < _lastCount)
             {
-                _heldText = text; // seen once; if the next check sees exactly the same, it is real (things were deleted)
-                return AutoSaveResult.Held;
+                if (text != _heldText)
+                {
+                    _heldText = text;
+                    _heldSeen = 1;
+                }
+                else
+                {
+                    _heldSeen++;
+                }
+                if (_heldSeen < HoldRounds) return AutoSaveResult.Held; // unchanged for HoldRounds checks: things really were deleted
             }
 
             try
@@ -119,6 +134,7 @@ namespace WobblyMods.Core
             }
             LastError = null;
             _heldText = null;
+            _heldSeen = 0;
             _lastText = text;
             _lastCount = count;
             return AutoSaveResult.Saved;

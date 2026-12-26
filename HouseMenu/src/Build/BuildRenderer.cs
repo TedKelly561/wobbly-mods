@@ -23,6 +23,12 @@ namespace WobblyMods.HouseMenu.Build
         private const int MaxChunksPerFrame = 8;
         private const double FrameBudgetMs = 3.0;
 
+        /// <summary>
+        /// Config Build / MergeColliders (off by default). On: touching same-size solid boxes in a chunk share one
+        /// BoxCollider (ColliderMerge), so very big builds add far fewer colliders per redraw.
+        /// </summary>
+        public static bool MergeColliders;
+
         private sealed class ChunkView
         {
             public GameObject Root;
@@ -46,6 +52,8 @@ namespace WobblyMods.HouseMenu.Build
         // looking at" removes the piece the aim ray really hit. Kept in step with the chunks as they're redrawn.
         private readonly BlockPickMap<int> _pick = new BlockPickMap<int>();
         private readonly List<int> _hitIds = new List<int>();
+        private readonly List<Vec3> _hitPoints = new List<Vec3>();
+        private readonly List<SolidBox> _solids = new List<SolidBox>();
         private GameObject _root;
 
         /// <summary>
@@ -115,12 +123,17 @@ namespace WobblyMods.HouseMenu.Build
         public bool FirstBlockHit(RaycastHit[] hitsNearestFirst, BuildModel model, out int blockId)
         {
             _hitIds.Clear();
+            _hitPoints.Clear();
             for (int i = 0; i < hitsNearestFirst.Length; i++)
             {
                 Collider c = hitsNearestFirst[i].collider;
-                if (c != null) _hitIds.Add(c.GetInstanceID());
+                if (c != null)
+                {
+                    _hitIds.Add(c.GetInstanceID());
+                    _hitPoints.Add(ToCore(hitsNearestFirst[i].point));
+                }
             }
-            return _pick.FirstBlock(_hitIds, model, out blockId);
+            return _pick.FirstBlock(_hitIds, _hitPoints, model, out blockId);
         }
 
         private void ForgetAll()
@@ -193,6 +206,7 @@ namespace WobblyMods.HouseMenu.Build
             float cell = grid.CellSize;
             Vector3 cellScale = Vector3.one * cell;
             int colliders = 0;
+            _solids.Clear();
             foreach (LookGroup g in _groups.Values)
             {
                 g.Parts.Clear();
@@ -237,11 +251,18 @@ namespace WobblyMods.HouseMenu.Build
                         // A collider with a bad size or position can crash the physics engine, so skip it.
                         if (SafeCollider(center, size))
                         {
-                            BoxCollider box = view.Root.AddComponent<BoxCollider>();
-                            box.center = center;
-                            box.size = size;
-                            _pick.Add(chunk, box.GetInstanceID(), _blocks[b].Id);
-                            colliders++;
+                            if (MergeColliders)
+                            {
+                                _solids.Add(new SolidBox(ToCore(center), ToCore(size), _blocks[b].Id));
+                            }
+                            else
+                            {
+                                BoxCollider box = view.Root.AddComponent<BoxCollider>();
+                                box.center = center;
+                                box.size = size;
+                                _pick.Add(chunk, box.GetInstanceID(), _blocks[b].Id);
+                                colliders++;
+                            }
                         }
                     }
                     else if (part.Shape == PartShape.Ramp)
@@ -262,6 +283,24 @@ namespace WobblyMods.HouseMenu.Build
                         }
                     }
                 }
+            }
+
+            if (_solids.Count > 0)
+            {
+                // Merged colliders (config Build / MergeColliders): one BoxCollider per run of touching same-size boxes.
+                foreach (MergedBox merged in ColliderMerge.Merge(_solids))
+                {
+                    Vector3 center = new Vector3(merged.Center.X, merged.Center.Y, merged.Center.Z);
+                    Vector3 size = new Vector3(merged.Size.X, merged.Size.Y, merged.Size.Z);
+                    if (!SafeCollider(center, size)) continue;
+                    BoxCollider box = view.Root.AddComponent<BoxCollider>();
+                    box.center = center;
+                    box.size = size;
+                    if (merged.Members.Count == 1) _pick.Add(chunk, box.GetInstanceID(), merged.Members[0].BlockId);
+                    else _pick.AddMerged(chunk, box.GetInstanceID(), merged);
+                    colliders++;
+                }
+                _solids.Clear();
             }
 
             foreach (KeyValuePair<string, LookGroup> pair in _groups)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using WobblyMods.Core.Shapes;
 
 namespace WobblyMods.HouseMenu.Tanks
 {
@@ -440,8 +441,8 @@ namespace WobblyMods.HouseMenu.Tanks
         private static void GiftShop(Transform t, System.Random rng)
         {
             var c = new Vector3(12f, 0.1f, 19f);
-            Material wood = TankMaterials.Shared(new Color(0.75f, 0.55f, 0.35f));
-            FishTank.Box(t, "shop rug", c + new Vector3(0f, 0.02f, 0f), new Vector3(11f, 0.04f, 10f), TankMaterials.Shared(Green), false);
+            Material wood = TankSurfaces.Shared(new Color(0.75f, 0.55f, 0.35f), Surfaces.Wood);
+            FishTank.Box(t, "shop rug", c + new Vector3(0f, 0.02f, 0f), new Vector3(11f, 0.04f, 10f), TankSurfaces.Shared(Green, Surfaces.Rug), false);
             FishTank.Box(t, "shop counter", c + new Vector3(-4.2f, 0.55f, 3.6f), new Vector3(2.4f, 1.1f, 1.1f), TankMaterials.Shared(Orange), true);
             Aquarium.Lamp(t, c + new Vector3(0f, 5f, 0f), new Color(1f, 0.9f, 0.7f), 10f, 1.0f);
             // Three low tables (low enough for a Wobbly to reach) and a shelf along the wall.
@@ -771,7 +772,7 @@ namespace WobblyMods.HouseMenu.Tanks
                 swim.Bob = 0.5f;
             }
             // Benches by the water.
-            Material wood = TankMaterials.Shared(Wood);
+            Material wood = TankSurfaces.Shared(Wood, Surfaces.Wood);
             FishTank.Box(t, "bench", new Vector3(-9.5f, y + 0.35f, 0f), new Vector3(0.9f, 0.7f, 4f), wood, true);
             FishTank.Box(t, "bench", new Vector3(9.5f, y + 0.35f, 0f), new Vector3(0.9f, 0.7f, 4f), wood, true);
             Aquarium.Sign(t, new Vector3(3.2f, y, TZ + 1.6f), 0f, sign => { GameObject f = ShapeModels.Redtail(); f.transform.SetParent(sign, false); f.transform.localScale = Vector3.one * 1.1f; f.transform.localRotation = Quaternion.Euler(0f, 90f, 0f); });
@@ -966,13 +967,13 @@ namespace WobblyMods.HouseMenu.Tanks
             pool.transform.SetParent(t, false);
             pool.transform.localPosition = center;
             Transform p = pool.transform;
-            Material stone = TankMaterials.Shared(new Color(0.62f, 0.64f, 0.68f));
+            Material stone = TankSurfaces.Shared(new Color(0.62f, 0.64f, 0.68f), Surfaces.Stone);
             for (int s = -1; s <= 1; s += 2)
             {
                 FishTank.Box(p, "pool rim", new Vector3(s * w / 2f, rim / 2f, 0f), new Vector3(0.4f, rim, d + 0.4f), stone, true);
                 FishTank.Box(p, "pool rim", new Vector3(0f, rim / 2f, s * d / 2f), new Vector3(w - 0.4f, rim, 0.4f), stone, true);
             }
-            FishTank.Box(p, "pool sand", new Vector3(0f, 0.15f, 0f), new Vector3(w - 0.4f, 0.3f, d - 0.4f), TankMaterials.Shared(Sand), true);
+            FishTank.Box(p, "pool sand", new Vector3(0f, 0.15f, 0f), new Vector3(w - 0.4f, 0.3f, d - 0.4f), TankSurfaces.Shared(Sand, Surfaces.Sand), true);
             FishTank.Box(p, "pool water", new Vector3(0f, rim - 0.12f, 0f), new Vector3(w - 0.4f, 0.04f, d - 0.4f), TankMaterials.SharedTinted(new Color(0.4f, 0.85f, 0.95f, 0.16f)), false);
             fill(p);
         }
@@ -1159,7 +1160,7 @@ namespace WobblyMods.HouseMenu.Tanks
                 holder.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
                 var tank = new Tank { _t = holder.transform, _w = w, _d = d, _h = h };
                 Transform t = holder.transform;
-                Material frame = TankMaterials.Shared(new Color(0.1f, 0.1f, 0.13f));
+                Material frame = TankSurfaces.Shared(new Color(0.1f, 0.1f, 0.13f), Surfaces.Metal);
                 FishTank.Box(t, "base", new Vector3(0f, Lift / 2f, 0f), new Vector3(w, Lift, d), TankMaterials.Shared(Orange), true);
                 FishTank.Box(t, "glass", new Vector3(0f, Lift + h / 2f, d / 2f), new Vector3(w, h, 0.12f), TankMaterials.SharedTinted(water), true);
                 FishTank.Box(t, "back", new Vector3(0f, Lift + h / 2f, -d / 2f + 0.06f), new Vector3(w, h, 0.1f), TankMaterials.Shared(back), false);

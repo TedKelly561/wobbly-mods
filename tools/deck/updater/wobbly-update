@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# Installs the version of Skylar's Wobbly Life mods that a person approved on this Deck, and nothing else.
+# Run hourly by the user timer wobbly-update.timer. Needs no root. Lives in ~/.local/bin, OUTSIDE the clone.
+#
+# What it installs is decided here, not on GitHub: the commit in ~/.local/share/wobbly-mods/approved-commit.txt,
+# written by wobbly-approve after a person looked at the changes. With none approved, it does nothing.
+#
+# Each run: skip while the game runs; read the approved commit; check it is on origin/main; export exactly that
+# commit (git archive) to a fresh build folder and build it; check the four DLLs; check the model files; check the
+# game is still closed; keep the current mod folder in BepInEx/WobblyMods-history (last 3); copy the four DLLs
+# (all or none) and the changed model files into BepInEx/plugins/WobblyMods only; log time, old and new commit,
+# changed files and DLL SHA-256 in update.log and history.txt. Any failed check stops the run and logs FAILED.
+#
+#   wobbly-update [--force]     --force: rebuild and reinstall the approved commit even if installed
+set -uo pipefail
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LIB="${WOBBLY_LIB:-$HOME/.local/lib/wobbly-mods/wobbly-deck-common.sh}"
+# shellcheck source=/dev/null
+. "$LIB" || { echo "Cannot read $LIB. Run install-deck-updater.sh again." >&2; exit 1; }
+
+FORCE=0
+[ "${1:-}" = "--force" ] && FORCE=1
+
+log "Started (branch $WOBBLY_BRANCH, mods at $WOBBLY_REPO)."
+
+# Never run from inside the clone: then a pull could change this script.
+case "$SELF_DIR/" in "$WOBBLY_REPO"/*) die "wobbly-update is running from inside the mods' clone ($SELF_DIR). Run tools/deck/updater/install-deck-updater.sh." ;; esac
+
+game_running && { log "Wobbly Life is running; skipping this check."; exit 0; }
+
+GAME_DIR="$(find_game)" || die "Wobbly Life folder not found. Set GAME=\"FOLDER\" in the service, or install the game."
+check_game "$GAME_DIR" || die "'$GAME_DIR' does not look like the Wobbly Life folder."
+TARGET="$GAME_DIR/BepInEx/plugins/WobblyMods"
+HIST="$GAME_DIR/BepInEx/WobblyMods-history"
+STAMP="$TARGET/installed-commit.txt"
+WOBBLY_STATUS_FILE="$TARGET/update-status.txt"
+
+APPROVED="$(read_line "$WOBBLY_APPROVED")"
+if [ -z "$APPROVED" ]; then
+    log "No update approved yet ($WOBBLY_APPROVED is missing). Run wobbly-approve to approve one."
+    status "waiting: no mod update approved yet"
+    exit 0
+fi
+is_commit "$APPROVED" || die "approved-commit.txt doesn't hold a full commit id (40 hex characters). Run wobbly-approve again."
+INSTALLED="$(read_line "$STAMP")"
+if [ "$FORCE" = 0 ] && [ "$INSTALLED" = "$APPROVED" ]; then
+    log "Up to date (${APPROVED:0:7})."
+    status "up to date (${APPROVED:0:7})"
+    exit 0
+fi
+
+[ -d "$WOBBLY_REPO/.git" ] || die "No clone of the mods at $WOBBLY_REPO. Run install-deck-updater.sh first."
+fetch_branch || die "Could not get the latest version from GitHub."
+commit_of "$APPROVED" >/dev/null || die "The approved commit ${APPROVED:0:7} is not in the clone. Nothing was built. Run wobbly-approve again."
+on_branch "$APPROVED" || die "The approved commit ${APPROVED:0:7} is not on GitHub's $WOBBLY_BRANCH. Nothing was built. Approve a commit from $WOBBLY_BRANCH with wobbly-approve."
+
+# Export exactly that commit; the clone's own working files are never used.
+rm -rf "$WOBBLY_BUILD"; mkdir -p "$WOBBLY_BUILD"
+git -C "$WOBBLY_REPO" archive --format=tar "$APPROVED" | tar -x -C "$WOBBLY_BUILD" || die "Could not export the approved commit."
+PROJECT="$WOBBLY_BUILD/HouseMenu/HouseMenu.csproj"
+[ -f "$PROJECT" ] || die "The approved commit has no HouseMenu/HouseMenu.csproj."
+DOTNET="$(dotnet_exe)" || die "The .NET SDK is not installed (looked in ~/.dotnet and the path)."
+if ! BUILD_OUT="$("$DOTNET" build "$PROJECT" -c Release -nologo -v q -p:DeployToGame=false 2>&1)"; then
+    die "The approved version did not build. $(printf '%s' "$BUILD_OUT" | tail -n 5)"
+fi
+BUILT="$WOBBLY_BUILD/HouseMenu/bin/Release/netstandard2.1"
+for n in $WOBBLY_DLLS; do
+    [ -s "$BUILT/$n" ] || die "Build finished but $n is missing or empty in $BUILT."
+done
+
+# Model files: only the expected kinds, no links, nothing that would land outside models/.
+MODELS_LIST="$(mktemp)"; trap 'rm -f "$MODELS_LIST"' EXIT
+if [ -d "$WOBBLY_BUILD/models" ]; then
+    while IFS= read -r -d '' f; do
+        rel="${f#"$WOBBLY_BUILD/models/"}"
+        model_ok "$rel" && printf '%s\n' "$rel" >> "$MODELS_LIST"
+    done < <(find "$WOBBLY_BUILD/models" -type f ! -type l -print0)
+fi
+# A symbolic link anywhere under models/ stops the update. Asked of git, because tar may turn a link into a plain file.
+LINKS="$(git -C "$WOBBLY_REPO" ls-tree -r "$APPROVED" -- models/ 2>/dev/null | grep '^120000 ' || true)"
+if [ -n "$LINKS" ]; then
+    die "The approved version has a link inside models/. Nothing was installed."
+fi
+
+game_running && { log "Wobbly Life was started while the update was building; nothing was copied. The next run installs it."
+                  status "waiting: Wobbly Life was started while the update was building; the next run installs it"; exit 0; }
+
+# Keep the current version, then install. Everything written is under $TARGET or $HIST.
+OLD_LABEL="none"; is_commit "$INSTALLED" && OLD_LABEL="${INSTALLED:0:7}"
+SNAP="$HIST/$(date +%Y%m%d-%H%M%S)-$OLD_LABEL"
+mkdir -p "$TARGET" "$HIST" || die "Could not create the mod folders in $GAME_DIR."
+cp -a "$TARGET" "$SNAP" || die "Could not keep the current version in $SNAP. Nothing was installed."
+log "Kept the version that was installed ($OLD_LABEL) in $SNAP"
+
+restore_dlls() { for n in $WOBBLY_DLLS; do rm -f "$TARGET/.$n.new"; [ -f "$SNAP/$n" ] && cp -f "$SNAP/$n" "$TARGET/$n"; done; }
+for n in $WOBBLY_DLLS; do
+    cp -f "$BUILT/$n" "$TARGET/.$n.new" || { restore_dlls; die "Copying the new mod files into the game failed, so the ones from before were put back."; }
+done
+for n in $WOBBLY_DLLS; do
+    mv -f "$TARGET/.$n.new" "$TARGET/$n" || { restore_dlls; die "Copying the new mod files into the game failed, so the ones from before were put back."; }
+done
+
+COPIED=0
+while IFS= read -r rel; do
+    [ -n "$rel" ] || continue
+    src="$WOBBLY_BUILD/models/$rel"; dest="$TARGET/models/$rel"
+    if [ ! -f "$dest" ] || ! cmp -s "$src" "$dest"; then
+        mkdir -p "$(dirname "$dest")" && cp -f "$src" "$dest" && COPIED=$((COPIED + 1))
+    fi
+done < "$MODELS_LIST"
+
+# Keep only the newest few earlier versions (only folders inside the history folder).
+ls -1d "$HIST"/*/ 2>/dev/null | sort -r | tail -n +$((WOBBLY_KEEP + 1)) | while IFS= read -r d; do
+    case "$d" in "$HIST"/*) rm -rf "$d" ;; esac
+done
+
+printf '%s\n' "$APPROVED" > "$STAMP"
+SUBJECT="$(git -C "$WOBBLY_REPO" log -1 --format=%s "$APPROVED" 2>/dev/null)"
+{
+    printf '=== %s  installed %s (was %s): %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$APPROVED" "${INSTALLED:-none}" "$SUBJECT"
+    printf '    previous version kept in %s\n' "$SNAP"
+    for n in $WOBBLY_DLLS; do printf '    sha256 %s  %s\n' "$(sha256sum "$TARGET/$n" | cut -d' ' -f1)" "$n"; done
+    printf '    model files copied: %s\n' "$COPIED"
+    if is_commit "$INSTALLED" && [ "$INSTALLED" != "$APPROVED" ] && commit_of "$INSTALLED" >/dev/null; then
+        CH="$(git -C "$WOBBLY_REPO" diff --name-only "$INSTALLED" "$APPROVED" 2>/dev/null)"
+        printf '    changed files in the repo: %s\n' "$(printf '%s' "$CH" | grep -c .)"
+        printf '%s\n' "$CH" | sed 's/^/      /'
+    fi
+} | tee -a "$WOBBLY_HISTORY" | while IFS= read -r l; do log "$l"; done
+log "Installed ${APPROVED:0:7}: $SUBJECT"
+status "installed ${APPROVED:0:7}: $SUBJECT"
+exit 0

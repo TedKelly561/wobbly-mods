@@ -109,5 +109,21 @@ namespace WobblyMods.BuildMode.Tests
             map.RemoveChunk(new ChunkPos(0, 0, 0));
             Assert.Equal(0, map.Count);
         }
+    
+        [Fact]
+        public void ThinAndThickPiecesInterleaved_NeverJoinAndEachPicksItsOwnBlock()
+        {
+            // A thin fence-like box and a thick wall-like box alternate on one line: nothing may merge across sizes.
+            var boxes = new List<SolidBox>
+            {
+                Box(0, 0.5f, 0, 1f, 1f, 0.06f, 1),
+                Box(1, 0.5f, 0, 1f, 1f, 0.20f, 2),
+                Box(2, 0.5f, 0, 1f, 1f, 0.06f, 3),
+                Box(3, 0.5f, 0, 1f, 1f, 0.20f, 4),
+            };
+            List<MergedBox> merged = ColliderMerge.Merge(boxes);
+            Assert.Equal(4, merged.Count);
+            foreach (MergedBox m in merged) Assert.Equal(m.Members[0].BlockId, m.BlockAt(new Vec3(m.Center.X, 0.9f, 0.05f)));
+        }
     }
 }

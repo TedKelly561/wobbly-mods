@@ -83,8 +83,8 @@ namespace WobblyMods.HouseMenu.Tanks
             var filter = go.GetComponent<MeshFilter>();
             if (filter == null || filter.sharedMesh == null) return;
             Mesh src = filter.sharedMesh;
-            Vector3 s = go.transform.localScale;
-            string id = src.name + "|" + surface + "|" + Mathf.Round(s.x * 50f) + "," + Mathf.Round(s.y * 50f) + "," + Mathf.Round(s.z * 50f);
+            Vector3 s = go.transform.lossyScale; // the size it really has, parents included (call after SetParent)
+            string id = src.name + "|" + surface + "|" + Mathf.Round(s.x * 100f) + "," + Mathf.Round(s.y * 100f) + "," + Mathf.Round(s.z * 100f);
             Mesh fitted;
             if (!Meshes.TryGetValue(id, out fitted) || fitted == null)
             {

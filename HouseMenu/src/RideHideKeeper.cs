@@ -22,6 +22,7 @@ namespace WobblyMods.HouseMenu
         private List<Renderer> _hidden;
         private Func<Renderer, bool> _isRider;
         private readonly List<LODGroup> _lodsTurnedOff = new List<LODGroup>();
+        private readonly HashSet<Renderer> _known = new HashSet<Renderer>();
         private float _nextSweep;
 
         /// <param name="hidden">The ride's own list of hidden renderers; this adds the late ones, so they are put back too.</param>
@@ -30,6 +31,7 @@ namespace WobblyMods.HouseMenu
             _vehicle = vehicle;
             _hidden = hidden;
             _isRider = isRider;
+            foreach (Renderer r in hidden) _known.Add(r);
             foreach (LODGroup lod in vehicle.GetComponentsInChildren<LODGroup>(true))
             {
                 if (lod != null && lod.enabled && !lod.transform.IsChildOf(transform))
@@ -66,7 +68,7 @@ namespace WobblyMods.HouseMenu
                 if (r.transform.IsChildOf(transform)) continue; // the fish itself
                 if (_isRider(r)) continue;                      // players stay visible
                 r.enabled = false;
-                _hidden.Add(r);
+                if (_known.Add(r)) _hidden.Add(r); // a part the game keeps switching back on is listed once
             }
         }
 

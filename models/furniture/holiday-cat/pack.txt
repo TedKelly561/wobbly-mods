@@ -1,0 +1,4 @@
+# Meshy cat (see LICENSE.txt). About 1.9 tall as made (sitting); at the default ModelSize 2.4 this scale gives about 0.55 m. Head faces +Z.
+scale = 0.12
+front = +z
+room = Snow & holidays

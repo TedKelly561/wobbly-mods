@@ -130,7 +130,11 @@ namespace WobblyMods.HouseMenu.Build
                 if (c != null)
                 {
                     _hitIds.Add(c.GetInstanceID());
-                    _hitPoints.Add(ToCore(hitsNearestFirst[i].point));
+                    // Merged collider centres are in the build root's own space (the same as the world today, since the
+                    // root sits at the origin); convert so this stays right if the root ever moves.
+                    Vector3 p = hitsNearestFirst[i].point;
+                    if (_root != null) p = _root.transform.InverseTransformPoint(p);
+                    _hitPoints.Add(ToCore(p));
                 }
             }
             return _pick.FirstBlock(_hitIds, _hitPoints, model, out blockId);

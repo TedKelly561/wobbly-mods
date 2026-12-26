@@ -215,6 +215,7 @@ ride.Shape = local.size.x.ToString("0.0") + " wide x " + local.size.z.ToString("
             }
 
             fish.AddComponent<Wiggle>().Mover = vehicle.transform;
+            fish.AddComponent<RideHideKeeper>().Init(vehicle, ride.Hidden, IsRider);
 
             foreach (Renderer r in ride.Hidden)
             {

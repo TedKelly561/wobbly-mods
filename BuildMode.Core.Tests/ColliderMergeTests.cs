@@ -125,5 +125,23 @@ namespace WobblyMods.BuildMode.Tests
             Assert.Equal(4, merged.Count);
             foreach (MergedBox m in merged) Assert.Equal(m.Members[0].BlockId, m.BlockAt(new Vec3(m.Center.X, 0.9f, 0.05f)));
         }
+
+        [Fact]
+        public void UnequalLengthsAlongTheRun_PickTheBoxThatHoldsThePoint()
+        {
+            // A tall box (1 x 10) with a short one (1 x 2) stacked on each end: they join along Y into one box,
+            // but a point high inside the tall box is nearer a short box's centre.
+            var boxes = new List<SolidBox>
+            {
+                Box(0f, 0f, 0f, 1f, 10f, 1f, 1),
+                Box(0f, 6f, 0f, 1f, 2f, 1f, 2),
+                Box(0f, -6f, 0f, 1f, 2f, 1f, 3),
+            };
+            List<MergedBox> merged = ColliderMerge.Merge(boxes);
+            Assert.Single(merged);
+            Assert.Equal(1, merged[0].BlockAt(new Vec3(0.4f, 3.9f, 0f)));
+            Assert.Equal(2, merged[0].BlockAt(new Vec3(0.4f, 5.5f, 0f)));
+            Assert.Equal(3, merged[0].BlockAt(new Vec3(0f, -5.2f, 0.4f)));
+        }
     }
 }

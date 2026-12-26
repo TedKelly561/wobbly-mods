@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Diagnostics;
 using UnityEngine;
 using UnityEngine.Rendering;
 using WobblyMods.BuildMode;
@@ -16,7 +17,11 @@ namespace WobblyMods.HouseMenu.Build
     /// </summary>
     internal sealed class BuildRenderer
     {
-        private const int ChunksPerFrame = 3;
+        // Redrawing a chunk of a very big build can take many milliseconds, and 3 of them in one frame is a
+        // visible hitch. So each frame draws chunks one at a time until it has spent about this long (always at
+        // least one, so a build always finishes), and never more than MaxChunksPerFrame (cheap chunks go faster).
+        private const int MaxChunksPerFrame = 8;
+        private const double FrameBudgetMs = 3.0;
 
         private sealed class ChunkView
         {
@@ -33,6 +38,7 @@ namespace WobblyMods.HouseMenu.Build
 
         private readonly Dictionary<ChunkPos, ChunkView> _chunks = new Dictionary<ChunkPos, ChunkView>();
         private readonly List<ChunkPos> _dirty = new List<ChunkPos>();
+        private readonly List<ChunkPos> _pending = new List<ChunkPos>(); // taken from the model, not drawn yet (nearest first)
         private readonly List<PlacedBlock> _blocks = new List<PlacedBlock>();
         private readonly Dictionary<string, LookGroup> _groups = new Dictionary<string, LookGroup>();
 
@@ -60,17 +66,32 @@ namespace WobblyMods.HouseMenu.Build
                 }
             }
 
-            _dirty.Clear();
-            model.TakeDirtyChunks(_dirty, ChunksPerFrame, nearCell);
-            for (int i = 0; i < _dirty.Count; i++)
+            var clock = Stopwatch.StartNew();
+            for (int drawn = 0; drawn < MaxChunksPerFrame; drawn++)
             {
+                if (_pending.Count == 0)
+                {
+                    _dirty.Clear();
+                    model.TakeDirtyChunks(_dirty, MaxChunksPerFrame, nearCell);
+                    if (_dirty.Count == 0)
+                    {
+                        break;
+                    }
+                    _pending.AddRange(_dirty);
+                }
+                ChunkPos chunk = _pending[0];
+                _pending.RemoveAt(0);
                 try
                 {
-                    RebuildChunk(model, grid, _dirty[i]);
+                    RebuildChunk(model, grid, chunk);
                 }
                 catch (System.Exception e)
                 {
-                    Plugin.Log.LogError("Build: drawing " + _dirty[i] + " failed: " + e);
+                    Plugin.Log.LogError("Build: drawing " + chunk + " failed: " + e);
+                }
+                if (clock.Elapsed.TotalMilliseconds >= FrameBudgetMs)
+                {
+                    break;
                 }
             }
         }
@@ -83,6 +104,7 @@ namespace WobblyMods.HouseMenu.Build
                 DestroyView(view);
             }
             _chunks.Clear();
+            _pending.Clear();
             _pick.Clear();
         }
 
@@ -112,6 +134,7 @@ namespace WobblyMods.HouseMenu.Build
                 }
             }
             _chunks.Clear();
+            _pending.Clear();
             _pick.Clear();
         }
 

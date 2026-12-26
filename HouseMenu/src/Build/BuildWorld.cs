@@ -49,6 +49,9 @@ namespace WobblyMods.HouseMenu.Build
 
         public bool HasCursor;
 
+        /// <summary>The last wall-like piece this player placed by hand, so walk-and-tap can fill the cells it skipped.</summary>
+        public BlockSpec LastWall;
+
         /// <summary>Set if drawing the ghost threw, so the error is logged once instead of every frame.</summary>
         public bool GhostFailed;
 
@@ -445,13 +448,50 @@ namespace WobblyMods.HouseMenu.Build
             // Logged before placing, so if the game ever crashes the last line shows exactly what was being placed.
             Plugin.Log.LogInfo("Build: player " + (p.Index + 1) + " placing " + p.State.Block.Id + " at " + p.State.Cursor +
                                " (rotation " + p.State.Rotation.Degrees + ", " + BlockCount + " blocks so far).");
-            EditResult r = _editor.Place(p.Index, p.State.CurrentSpec());
+            BlockSpec spec = p.State.CurrentSpec();
+            EditResult r = PlaceWithGapFill(p, spec);
             if (r.Ok)
             {
                 _gridLocked = true;
                 return "Placed " + p.State.Block.DisplayName + ".";
             }
             return r.Message + ".";
+        }
+
+        /// <summary>
+        /// Walk-and-tap leaves empty cells between wall pieces when the player steps more than one cell between
+        /// taps. With auto-turn on, a wall-like piece that continues the player's last one in a straight line
+        /// (same kind, facing and height, 1 or 2 empty cells apart) also fills the cells between, as ONE undo step.
+        /// </summary>
+        private EditResult PlaceWithGapFill(BuildPlayer p, BlockSpec spec)
+        {
+            bool wallLike = spec != null && p.AutoTurn &&
+                            (spec.Type.Kind == BlockKind.Wall || spec.Type.Kind == BlockKind.HalfWall);
+            if (!wallLike)
+            {
+                p.LastWall = null;
+                return _editor.Place(p.Index, spec);
+            }
+
+            BlockSpec last = p.LastWall;
+            // The last piece may have been undone or removed since: only bridge from one that is still standing.
+            if (last != null && _model.GetBlockAt(last.Anchor) == null) last = null;
+            List<GridPos> between = WallGapFill.CellsBetween(last, spec);
+            EditResult r;
+            if (between.Count == 0)
+            {
+                r = _editor.Place(p.Index, spec);
+            }
+            else
+            {
+                var specs = new List<BlockSpec>();
+                foreach (GridPos cell in between) specs.Add(new BlockSpec(spec.Type, spec.Material, spec.Paint, cell, spec.Rotation));
+                specs.Add(spec);
+                Plugin.Log.LogInfo("Build: player " + (p.Index + 1) + " filled " + between.Count + " skipped cell(s) between wall pieces.");
+                r = _editor.PlaceMany(p.Index, specs, "Place " + spec.Type.DisplayName + " (+" + between.Count + " filled in)");
+            }
+            if (r.Ok) p.LastWall = spec;
+            return r;
         }
 
         /// <summary>

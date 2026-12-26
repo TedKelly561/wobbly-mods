@@ -143,5 +143,19 @@ namespace WobblyMods.BuildMode.Tests
             Assert.Equal(2, merged[0].BlockAt(new Vec3(0.4f, 5.5f, 0f)));
             Assert.Equal(3, merged[0].BlockAt(new Vec3(0f, -5.2f, 0.4f)));
         }
+
+        [Fact]
+        public void JustInsideALongBox_BeatsAShortBoxJustOutside()
+        {
+            // Long box A spans x -10..0; short box B spans 0..1. A point 5 mm inside A is nearer B's centre.
+            var boxes = new List<SolidBox>
+            {
+                Box(-5f, 0f, 0f, 10f, 1f, 1f, 1),
+                Box(0.5f, 0f, 0f, 1f, 1f, 1f, 2),
+            };
+            MergedBox m = ColliderMerge.Merge(boxes)[0];
+            Assert.Equal(1, m.BlockAt(new Vec3(-0.005f, 0f, 0f)));
+            Assert.Equal(2, m.BlockAt(new Vec3(0.005f, 0f, 0f)));
+        }
     }
 }

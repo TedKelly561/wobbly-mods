@@ -36,28 +36,25 @@ namespace WobblyMods.BuildMode
         public List<SolidBox> Members { get; private set; }
 
         /// <summary>
-        /// The block whose own box holds <paramref name="point"/> (a point on or near the surface that was hit, so it
-        /// is allowed a hair of slack). Members can differ in length along the run, so "nearest centre" alone is wrong:
-        /// the point is first matched against the boxes themselves, and only if none holds it (rounding at an edge)
-        /// does the nearest centre decide.
+        /// The block whose own box the point is deepest inside (or, for a point just off every box, closest to).
+        /// Members can differ in length along the run, so "nearest centre" alone is wrong. Each box is scored by
+        /// how far outside it the point lies (negative = inside) and the lowest score wins; only a point exactly
+        /// on the seam between two boxes (equal scores) falls back to nearest centre, and either answer is right there.
         /// </summary>
         public int BlockAt(Vec3 point)
         {
-            const float slack = 0.01f;
             int best = Members[0].BlockId;
+            float bestOutside = float.MaxValue;
             float bestD = float.MaxValue;
-            bool bestInside = false;
             for (int i = 0; i < Members.Count; i++)
             {
                 SolidBox m = Members[i];
                 float dx = m.Center.X - point.X, dy = m.Center.Y - point.Y, dz = m.Center.Z - point.Z;
-                bool inside = Math.Abs(dx) <= m.Size.X * 0.5f + slack &&
-                              Math.Abs(dy) <= m.Size.Y * 0.5f + slack &&
-                              Math.Abs(dz) <= m.Size.Z * 0.5f + slack;
+                float outside = Math.Max(Math.Abs(dx) - m.Size.X * 0.5f, Math.Max(Math.Abs(dy) - m.Size.Y * 0.5f, Math.Abs(dz) - m.Size.Z * 0.5f));
                 float d = dx * dx + dy * dy + dz * dz;
-                if ((inside && !bestInside) || (inside == bestInside && d < bestD))
+                if (outside < bestOutside - 1e-5f || (outside <= bestOutside + 1e-5f && d < bestD))
                 {
-                    bestInside = inside;
+                    bestOutside = Math.Min(outside, bestOutside);
                     bestD = d;
                     best = m.BlockId;
                 }

@@ -1,0 +1,4 @@
+# KayKit Holiday Bits decorated tree with presents (CC0). About 4.23 tall as made; at the default ModelSize 2.4 this scale gives about 1.5 m. Front +z.
+scale = 0.148
+front = +z
+room = Snow & holidays

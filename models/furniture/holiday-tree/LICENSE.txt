@@ -1,0 +1,1 @@
+KayKit : Holiday Bits 1.0 by Kay Lousberg, https://kaylousberg.itch.io/holiday-bits (CC0 1.0, free for personal and commercial use, no attribution required; stated on https://kaylousberg.com/game-assets/holiday-bits). Model: christmas_tree_decorated (OBJ + MTL + holiday_bits_texture.png, unchanged). Chosen by Ted 2026-12-26.

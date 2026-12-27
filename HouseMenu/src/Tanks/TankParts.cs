@@ -31,18 +31,19 @@ namespace WobblyMods.HouseMenu.Tanks
             }
 
             Angle += Speed * Time.deltaTime;
-            float x = Mathf.Cos(Angle) * RadiusX;
-            float z = Mathf.Sin(Angle) * RadiusZ;
+            float cos = Mathf.Cos(Angle), sin = Mathf.Sin(Angle);
+            float x = cos * RadiusX;
+            float z = sin * RadiusZ;
             float y = Mathf.Sin(Angle * 3f) * Bob;
             transform.localPosition = Center + new Vector3(x, y, z);
 
-            // Direction of travel along the loop.
+            // Direction of travel along the loop. Turning in the parent's own space gives the same result as turning
+            // in the world with the parent's up (the parent's turn is just applied on top), without the extra work.
             float s = Mathf.Sign(Speed);
-            Vector3 dir = new Vector3(-Mathf.Sin(Angle) * RadiusX * s, 0f, Mathf.Cos(Angle) * RadiusZ * s);
+            Vector3 dir = new Vector3(-sin * RadiusX * s, 0f, cos * RadiusZ * s);
             if (dir.sqrMagnitude > 0.0001f && transform.parent != null)
             {
-                Vector3 worldDir = transform.parent.TransformDirection(dir);
-                transform.rotation = Quaternion.LookRotation(worldDir, transform.parent.up);
+                transform.localRotation = Quaternion.LookRotation(dir, Vector3.up);
             }
         }
 
@@ -76,14 +77,18 @@ namespace WobblyMods.HouseMenu.Tanks
 
         private Quaternion _rest;
         private bool _started;
+        private int _slot;
 
         private void Update()
         {
             if (!_started)
             {
                 _rest = transform.localRotation;
+                _slot = GetInstanceID() & 1;
                 _started = true;
             }
+            // A slow sway needs no new pose every frame: half of the plants move on each frame.
+            if (((Time.frameCount + _slot) & 1) != 0) return;
             float t = Time.time * Speed + Phase;
             float tiltX = Mathf.Sin(t) * Amount;
             float tiltZ = Mathf.Sin(t * 0.7f + 1.3f) * Amount * 0.5f;

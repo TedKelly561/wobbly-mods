@@ -17,7 +17,7 @@ The backup task (Backup-WobblyHouse.ps1) keeps snapshots in `C:\dev\wobbly-save-
 - Game running: refuses.
 - Newest snapshot damaged or half-copied: skipped, next intact one used (says so).
 - Current house is copied to `...\auto\before-restore-<time>\` and checked BEFORE anything is overwritten. If that copy fails, it stops.
-- New Save is staged, checked, then swapped in; a failed swap is undone.
+- New Save is staged, checked, then swapped in. If Windows says "access denied" on a rename (a scanner or indexer holding the new folder), each rename is tried up to 5 times, 2 seconds apart; if every try fails the swap is undone and the current house stays as it was.
 - Logs (Steam tickets) are never restored; a snapshot containing one is refused.
 
 ## Undo
@@ -28,5 +28,5 @@ Copy a real backup folder and a copy of the game's `Save` into scratch folders, 
 `.\Restore-WobblyHouse.ps1 -SaveRoot C:\scratch\LocalLow -Dest C:\scratch\auto -Restore`
 
 ## Cloud test
-`pwsh -File backup/tests/Test-RestoreWobblyHouse.ps1` (made-up saves; 22 checks).
-Not yet run on Windows or against the real game folder.
+`pwsh -File backup/tests/Test-RestoreWobblyHouse.ps1` (made-up saves; 26 checks, includes the denied-rename retry and undo).
+Rehearsed on Windows (RoadWS) on a scratch copy only, not on the real game folder. The cloud test script itself was not run on Windows.

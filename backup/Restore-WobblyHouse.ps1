@@ -27,6 +27,10 @@
 .PARAMETER Restore   Really do it. Without this, only a preview.
 .PARAMETER Yes       Skip the "type YES" question (for automatic tests).
 .PARAMETER GameProcessName  Name of the game's program, to refuse while it runs.
+.PARAMETER RenameTries  How many times each of the two folder renames is tried (a virus scanner or the search
+                        indexer can hold a new folder for a moment: "Access to the path is denied"). Default 5.
+.PARAMETER RetryWaitSeconds  Wait between those tries. Default 2.
+.PARAMETER FailStagingRenameForTest  Test only: make the first N tries of the final rename throw, to rehearse the retry and the undo.
 #>
 [CmdletBinding()]
 param(
@@ -35,7 +39,10 @@ param(
     [string]$Snapshot = "",
     [switch]$Restore,
     [switch]$Yes,
-    [string]$GameProcessName = "Wobbly Life"
+    [string]$GameProcessName = "Wobbly Life",
+    [int]$RenameTries = 5,
+    [int]$RetryWaitSeconds = 2,
+    [int]$FailStagingRenameForTest = 0
 )
 $ErrorActionPreference = "Stop"
 $namePattern = '^\d{8}-\d{6}$'
@@ -77,6 +84,24 @@ function Copy-Tree([string]$from, [string]$to) {
         $target = Join-Path $to $f.FullName.Substring($rootFull.Length + 1)
         New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null
         Copy-ShareFile $f.FullName $target
+    }
+}
+# Rename a folder, trying again a few times: a scanner or indexer can hold a fresh folder for a second or two.
+$script:simulatedFailures = $FailStagingRenameForTest
+function Rename-WithRetry([string]$path, [string]$newName) {
+    for ($try = 1; ; $try++) {
+        try {
+            if ($script:simulatedFailures -gt 0 -and (Split-Path $path -Leaf) -eq "Save.restoring") {
+                $script:simulatedFailures--
+                throw [System.UnauthorizedAccessException]::new("Access to the path '$path' is denied. (simulated)")
+            }
+            Rename-Item -LiteralPath $path -NewName $newName
+            return
+        } catch {
+            if ($try -ge $RenameTries) { throw }
+            Write-Log "Rename of $(Split-Path $path -Leaf) did not work (try $try of $RenameTries): $($_.Exception.Message) Trying again in $RetryWaitSeconds seconds."
+            Start-Sleep -Seconds $RetryWaitSeconds
+        }
     }
 }
 # Returns "" if the snapshot is fine, else the reason it is not.
@@ -174,10 +199,10 @@ try {
 # 5. Swap, and swap back if it goes wrong.
 $hadSave = Test-Path -LiteralPath $source
 try {
-    if ($hadSave) { Rename-Item -LiteralPath $source -NewName (Split-Path $replaced -Leaf) }
-    Rename-Item -LiteralPath $staging -NewName "Save"
+    if ($hadSave) { Rename-WithRetry $source (Split-Path $replaced -Leaf) }
+    Rename-WithRetry $staging "Save"
 } catch {
-    if ($hadSave -and (Test-Path -LiteralPath $replaced) -and -not (Test-Path -LiteralPath $source)) { Rename-Item -LiteralPath $replaced -NewName "Save" }
+    if ($hadSave -and (Test-Path -LiteralPath $replaced) -and -not (Test-Path -LiteralPath $source)) { Rename-WithRetry $replaced "Save" }
     if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
     Stop-Here "the swap failed and was undone: $($_.Exception.Message)"
 }
@@ -187,7 +212,7 @@ $final = @(Get-Manifest $source)
 if (($final -join "`n") -ne ($want -join "`n")) {
     Write-Log "PROBLEM: the new Save does not match the snapshot. Putting the old one back."
     Remove-Item -LiteralPath $source -Recurse -Force
-    if ($hadSave) { Rename-Item -LiteralPath $replaced -NewName "Save" }
+    if ($hadSave) { Rename-WithRetry $replaced "Save" }
     exit 2
 }
 if ($hadSave) { Remove-Item -LiteralPath $replaced -Recurse -Force }

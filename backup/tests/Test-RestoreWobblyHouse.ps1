@@ -71,6 +71,21 @@ try {
     Set-House "KEEP"
     $out = "no" | & pwsh -NoProfile -File $restore -SaveRoot $root -Dest $dest -Restore 2>&1 | Out-String
     Check ($LASTEXITCODE -eq 1 -and (Current) -eq "house KEEP") "answer other than YES stops it"
+
+    Write-Host "8. Final rename briefly denied (scanner holds the new folder) -> retried, then works"
+    Set-House "BEFORE8"
+    $out = Run-Restore @("-Restore", "-Yes", "-Snapshot", $s[0].Name, "-FailStagingRenameForTest", "2", "-RetryWaitSeconds", "0")
+    Check ($script:code -eq 0 -and (Current) -eq "house A") "restored after 2 denied tries"
+    Check ($out -match "try 1 of 5" -and $out -match "try 2 of 5") "said it was trying again"
+
+    Write-Host "9. Final rename denied every time -> swap undone, current house untouched, no leftovers"
+    Set-House "BEFORE9"
+    $out = Run-Restore @("-Restore", "-Yes", "-Snapshot", $s[0].Name, "-FailStagingRenameForTest", "99", "-RetryWaitSeconds", "0")
+    Check ($script:code -eq 1 -and $out -match "swap failed and was undone") "stopped with a clear message"
+    Check ((Current) -eq "house BEFORE9" -and (Test-Path (Join-Path $root "Save/slots/copy2.json"))) "current house back in place"
+    Check (-not (Test-Path (Join-Path $root "Save.restoring")) -and @(Get-ChildItem $root -Directory -Filter "Save.replaced*").Count -eq 0) "no leftovers in the game folder"
+    $out = Run-Restore @("-Restore", "-Yes", "-Snapshot", $s[0].Name, "-RetryWaitSeconds", "0")
+    Check ($script:code -eq 0 -and (Current) -eq "house A") "running again works"
 } finally {
     if (Test-Path $work) { Remove-Item $work -Recurse -Force }
 }

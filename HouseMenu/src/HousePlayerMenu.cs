@@ -62,8 +62,8 @@ namespace WobblyMods.HouseMenu
         private const float UndoWindow = 30f;
 
         /// <summary>
-        /// Menu closed, no tool or build ghost: RB places another of the last tile this player picked, beside the
-        /// last one placed (a row of plants). Returns what happened, or null if nothing has been picked yet.
+        /// Menu closed, no tool or build ghost: RB places another of the last tile this player picked, in front of
+        /// them (beside the last one only if it would overlap). Returns what happened, or null if nothing has been picked yet.
         /// </summary>
         public static string RepeatPlace(PlayerSession session)
         {

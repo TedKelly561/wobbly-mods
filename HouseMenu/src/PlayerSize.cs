@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using WobblyMods.Core;
 
@@ -7,45 +8,47 @@ namespace WobblyMods.HouseMenu
     /// <summary>
     /// Giant / Tiny / Normal size for each local player (Fun page).
     ///
-    /// STATUS: DRAFT, NOT BUILT, NOT TRIED IN GAME. Nothing here is known to work on the real ragdoll.
-    /// The facts it depends on are listed in docs/research/player-size-open-questions.md and must be checked on
-    /// ROADWS3 with the decompiled game before this ships (hub task 527).
+    /// What the decompiled game showed (Game.dll, read by the "fun features" thread, Dec 26):
+    ///  - The game has NO size call of its own, so this scales the character's transform itself.
+    ///  - The lstwoMODS PlayerScaleManager sets one root's localScale before the character spawns, then multiplies
+    ///    positionSpring, positionDamper and maximumForce of the ragdoll's joint drives by the same factor. It
+    ///    changes no mass and no joint anchors. This file does the same, but on the live joints.
+    ///  - Respawn destroys the character and makes a new one, so a runtime size is lost: Tick forgets it.
+    ///  - Size is not networked by default, so other players do not see it.
     ///
-    /// How it is kept safe:
-    ///  - Nothing happens unless the Giant/Tiny switch in the config is on ("Fun" / "EnablePlayerSize", default false).
-    ///  - It prefers a size setter the game itself has (probed by name, logged once). Only if none is found, and
-    ///    only if the second switch ("UseTransformFallback", default false) is on, does it scale the character's
-    ///    transform, which is the part that may break the ragdoll joints.
-    ///  - The original scale is remembered per character and put back by Normal size, when the character is
-    ///    replaced (respawn), and when the plugin is destroyed.
-    ///  - Any error is logged once, the size is put back, and that player's sizing is switched off.
+    /// STATUS: built on ROADWS3 as part of the combined branch, but NOT tried in game. Off by default
+    /// (config "Fun" / "EnablePlayerSize"). Scaling a live ragdoll (rather than before spawn) is unproven.
+    ///
+    /// Safety: the original scale and every joint drive are remembered per character and put back by Normal size,
+    /// when the character is replaced, and when the plugin is destroyed. An error is logged once, the size is put
+    /// back, and that player's sizing is switched off.
+    /// A costume is parented with SetParent(bone, true), which keeps its world scale: pick the size, then dress.
     /// </summary>
     internal static class PlayerSize
     {
+        private sealed class JointRecord
+        {
+            public ConfigurableJoint Joint;
+            public JointDrive X, YZ, Slerp;
+        }
+
         private sealed class State
         {
             public Component Character;
             public Transform Root;
             public Vector3 OriginalScale;
+            public List<JointRecord> Joints = new List<JointRecord>();
             public float Factor = PlayerSizes.Normal;
-            public string GameSetter; // name of the game's own setter, if one was found
             public bool Failed;
         }
 
-        // Names to look for on the character. These are GUESSES, not seen in the game. Probing is harmless:
-        // GameReflection returns null when a method does not exist.
-        private static readonly string[] SetterGuesses = { "SetPlayerScale", "SetCharacterScale", "SetScale" };
-
         private static readonly State[] States = new State[8];
         private static BepInEx.Configuration.ConfigEntry<bool> _enabled;
-        private static BepInEx.Configuration.ConfigEntry<bool> _fallback;
 
         public static void Init(BepInEx.Configuration.ConfigFile config)
         {
             _enabled = config.Bind("Fun", "EnablePlayerSize", false,
                 "Turns on the Giant, Tiny and Normal size buttons. Off until they have been checked in game.");
-            _fallback = config.Bind("Fun", "UseTransformFallback", false,
-                "Only if the game has no size call of its own: scale the character's transform. May break the ragdoll; test first.");
         }
 
         /// <summary>The Fun page buttons call this. Returns the status line for the player.</summary>
@@ -65,17 +68,15 @@ namespace WobblyMods.HouseMenu
                 if (s == null || s.Character != character)
                 {
                     if (s != null) Restore(s); // the old one may still be alive: put it back before forgetting it
-                    // New character (first use, or after a respawn): the old record no longer applies.
-                    s = new State { Character = character, Root = character.transform, OriginalScale = character.transform.localScale };
+                    s = Remember(character);
                     States[i] = s;
                 }
                 if (s.Failed) return "Size is switched off for you after an error (see the log).";
                 if (PlayerSizes.IsNormal(factor) && PlayerSizes.IsNormal(s.Factor)) return "You are already normal size.";
 
-                if (!Apply(s, factor))
-                    return "This game version has no size call I can use yet.";
-                s.Factor = factor;
-                Plugin.Log.LogInfo("PlayerSize: player " + (player + 1) + " is now " + factor.ToString("0.00") + "x.");
+                Apply(s, factor);
+                Plugin.Log.LogInfo("PlayerSize: player " + (player + 1) + " is now " + factor.ToString("0.00") + "x ("
+                                   + s.Joints.Count + " joints).");
                 return PlayerSizes.IsNormal(factor) ? "Back to normal size." : (factor > 1f ? "Giant!" : "Tiny!");
             }
             catch (Exception e)
@@ -86,21 +87,34 @@ namespace WobblyMods.HouseMenu
             }
         }
 
-        private static bool Apply(State s, float factor)
+        private static State Remember(Component character)
         {
-            foreach (string name in SetterGuesses)
-            {
-                // One-argument call by name; CallWith says false when no such method exists.
-                if (GameReflection.CallWith(s.Character, name, factor))
-                {
-                    s.GameSetter = name;
-                    return true;
-                }
-            }
-            if (_fallback == null || !_fallback.Value) return false;
-            if (s.Root == null) return false;
+            var s = new State { Character = character, Root = character.transform, OriginalScale = character.transform.localScale };
+            foreach (ConfigurableJoint j in character.GetComponentsInChildren<ConfigurableJoint>(true))
+                s.Joints.Add(new JointRecord { Joint = j, X = j.angularXDrive, YZ = j.angularYZDrive, Slerp = j.slerpDrive });
+            return s;
+        }
+
+        private static void Apply(State s, float factor)
+        {
             s.Root.localScale = s.OriginalScale * factor;
-            return true;
+            // Same as the mod pack: spring, damper and maximum force all follow the size.
+            foreach (JointRecord r in s.Joints)
+            {
+                if (r.Joint == null) continue;
+                r.Joint.angularXDrive = Scaled(r.X, factor);
+                r.Joint.angularYZDrive = Scaled(r.YZ, factor);
+                r.Joint.slerpDrive = Scaled(r.Slerp, factor);
+            }
+            s.Factor = factor;
+        }
+
+        private static JointDrive Scaled(JointDrive d, float factor)
+        {
+            d.positionSpring *= factor;
+            d.positionDamper *= factor;
+            d.maximumForce *= factor;
+            return d;
         }
 
         private static void Restore(State s)
@@ -108,15 +122,14 @@ namespace WobblyMods.HouseMenu
             try
             {
                 // A destroyed character component can leave its transform alive, so the transform is still put back.
-                if (s.GameSetter != null && s.Character != null)
+                if (s.Root != null) s.Root.localScale = s.OriginalScale;
+                foreach (JointRecord r in s.Joints)
                 {
-                    if (!GameReflection.CallWith(s.Character, s.GameSetter, PlayerSizes.Normal))
-                    {
-                        Plugin.Log.LogWarning("PlayerSize: the game's size call failed while putting size back; trying the transform.");
-                        if (s.Root != null) s.Root.localScale = s.OriginalScale;
-                    }
+                    if (r.Joint == null) continue;
+                    r.Joint.angularXDrive = r.X;
+                    r.Joint.angularYZDrive = r.YZ;
+                    r.Joint.slerpDrive = r.Slerp;
                 }
-                else if (s.Root != null) s.Root.localScale = s.OriginalScale;
             }
             catch (Exception e)
             {
@@ -132,7 +145,7 @@ namespace WobblyMods.HouseMenu
             {
                 State s = States[i];
                 if (s == null || s.Character != null) continue;
-                // Unity says the old character is destroyed: the new one starts at normal size.
+                // The game destroys the character on respawn and spawns a new one at normal size.
                 Restore(s);
                 States[i] = null;
                 Plugin.Log.LogInfo("PlayerSize: player " + (i + 1) + "'s character was replaced; size reset.");

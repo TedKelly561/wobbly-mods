@@ -46,8 +46,8 @@ the finished picture; about 1.0 means the edges meet. Every pick was also checke
 | sisal | local | seed 3 | 0.96 |
 | scales | cloud | job 64, picture 2 | 0.95 |
 | tire | local | seed 2 | 1.05 |
-| sand | cloud (Nano Banana, instant) | Dec 26, picture 1 of 1 | 1.44 |
-| sand/stone note | | only one picture each was made (rate limit); local ComfyUI not available, Ted away from ROADWS3 | |
+| sand | cloud (Nano Banana, instant) | Dec 26, option B (swirls and shells), chosen by Ted from an A/B sheet | 1.47 |
+| (note) | | Dec 26: A and B made for each; Ted approved the picks (sand B, stone A). ComfyUI skipped, ROADWS3 graphics card busy | |
 | stone | cloud (Nano Banana, instant) | Dec 26, picture 1 of 1 | 1.71 |
 
 - wood: the join is not visible. The score is above 1 because the row it is compared with happens to be very smooth.
@@ -68,6 +68,6 @@ Prompts (the cloud ones were sent with "Seamless tileable texture. " in front):
 - **sisal**: Seamless hand-painted cartoon game texture of thick twisted sisal rope wound tightly around a cat scratching post, straight horizontal rope bands stacked one above another, each band with diagonal twisted strands, light tan, flat front view, flat even lighting, evenly filled edge to edge, no text
 - **scales**: Close-up of cartoon dragon skin, rounded pebble-like reptile scales of slightly different sizes packed tightly together, each scale softly shaded with a light highlight and darker gaps between, hand-painted stylized game texture, medium green, flat overhead view, flat even lighting, completely covered edge to edge, no text
 - **tire**: Seamless hand-painted cartoon game texture of chunky rubber tire tread, big raised rounded rubber blocks in a regular pattern with deep dark grooves between them, grey rubber, flat overhead view, flat even lighting, evenly filled edge to edge, no text
-- **sand** (Dec 26): Seamless tileable texture. Seamless hand-painted cartoon game texture of soft beach sand, gentle chunky ripples and tiny scattered pebble specks, light pale sand, flat overhead view, flat even lighting, soft rounded shapes, fills the whole picture edge to edge, no text
+- **sand** (Dec 26): Seamless tileable texture. Seamless hand-painted cartoon game texture of fine soft sand dunes with small smooth swirl-shaped ripples and a few tiny shells, warm light sand colour, flat overhead view, flat even lighting, soft rounded shapes, fills the whole picture edge to edge, no text
 - **stone** (Dec 26): Seamless tileable texture. Seamless hand-painted cartoon game texture of chunky rounded cobblestone rocks packed together with soft dark gaps between them, each stone softly shaded, light grey stone, flat overhead view, flat even lighting, fills the whole picture edge to edge, no text
-- sand and stone cost about $0.08 (2 pictures). Seam scores are above 1 because both are busy pictures; tiled 2 x 2 by eye the join is not visible.
+- sand and stone cost about $0.16 (4 pictures, A and B). Seam scores are above 1 because both are busy pictures; tiled 2 x 2 by eye the join is not visible.

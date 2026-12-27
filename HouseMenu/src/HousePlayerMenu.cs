@@ -52,12 +52,59 @@ namespace WobblyMods.HouseMenu
         private static readonly System.Collections.Generic.Dictionary<PlayerSession, HousePlayerMenu> JustBuilt =
             new System.Collections.Generic.Dictionary<PlayerSession, HousePlayerMenu>();
 
+        private static readonly System.Collections.Generic.Dictionary<PlayerSession, HousePlayerMenu> Menus =
+            new System.Collections.Generic.Dictionary<PlayerSession, HousePlayerMenu>();
+
+        // "Right bumper keeps placing the last thing" (Skylar, 2026-12-27): the last tile picked, and until when a
+        // quick LB tap still undoes what RB just placed (so LB only means "undo" right after placing).
+        private CatalogItem _lastPick;
+        private float _undoArmedUntil;
+        private const float UndoWindow = 30f;
+
+        /// <summary>
+        /// Menu closed, no tool or build ghost: RB places another of the last tile this player picked, beside the
+        /// last one placed (a row of plants). Returns what happened, or null if nothing has been picked yet.
+        /// </summary>
+        public static string RepeatPlace(PlayerSession session)
+        {
+            HousePlayerMenu menu;
+            if (session == null || !Menus.TryGetValue(session, out menu) || menu._lastPick == null) return null;
+            return menu.RepeatLast();
+        }
+
+        /// <summary>LB tap after RB placed something: undoes it. Null (so the game keeps LB) when nothing was placed lately.</summary>
+        public static string RepeatUndo(PlayerSession session)
+        {
+            HousePlayerMenu menu;
+            if (session == null || !Menus.TryGetValue(session, out menu) || Time.unscaledTime > menu._undoArmedUntil) return null;
+            string undone = session.Undo.UndoLast();
+            if (undone == null) return null;
+            menu._undoArmedUntil = Time.unscaledTime + UndoWindow;
+            session.Status = "Undid: " + undone;
+            return "Undid: " + undone;
+        }
+
+        private string RepeatLast()
+        {
+            CatalogItem item = _lastPick;
+            _undoArmedUntil = Time.unscaledTime + UndoWindow;
+            GameObject last = GameBindings.LastSpawnedBy(Player);
+            if (last == null || GameBindings.CatalogIdOf(last) != item.Id)
+            {
+                Spawn(item);
+                return "Placing " + item.DisplayName + ".";
+            }
+            CopyBeside(last, item);
+            return "Placing another " + item.DisplayName + ".";
+        }
+
         /// <summary>Pass to SessionManager.PlayerJoined: refreshes the save-slot labels each time this player's menu opens.</summary>
         public static void Attach(PlayerSession session)
         {
             HousePlayerMenu menu;
             if (!JustBuilt.TryGetValue(session, out menu)) return;
             JustBuilt.Remove(session);
+            Menus[session] = menu;
             session.Menu.OpenChanged += open => { if (open) menu.RefreshSlotLabels(); };
         }
 
@@ -224,6 +271,8 @@ namespace WobblyMods.HouseMenu
 
         private void Spawn(CatalogItem item)
         {
+            _lastPick = item;
+            _undoArmedUntil = Time.unscaledTime + UndoWindow;
             _session.Status = "Placing " + item.DisplayName + "...";
             Plugin.Log.LogInfo("Menu pick: player " + (Player + 1) + " picked " + item.Id + " (" + item.DisplayName + ").");
             PlayerSession session = _session;
@@ -283,6 +332,12 @@ namespace WobblyMods.HouseMenu
                 return;
             }
 
+            CopyBeside(target, item);
+        }
+
+        /// <summary>Another of item right beside target (one width to the player's right), same size, facing and color.</summary>
+        private void CopyBeside(GameObject target, CatalogItem item)
+        {
             float scale = GameBindings.ScaleOf(target);
             Color color;
             bool hasColor = GameBindings.ColorOf(target, out color);

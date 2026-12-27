@@ -94,8 +94,36 @@ namespace WobblyMods.HouseMenu
                 Spawn(item);
                 return "Placing " + item.DisplayName + ".";
             }
-            CopyBeside(last, item);
+            PlaceLikeLast(last, item);
             return "Placing another " + item.DisplayName + ".";
+        }
+
+        /// <summary>
+        /// Another of item where a menu pick would put it (in front of the player, so she can walk around and plant),
+        /// with the last one's size, turn and color. If that spot is the one the last one already took (she hasn't
+        /// moved), it goes beside the last one instead.
+        /// </summary>
+        private void PlaceLikeLast(GameObject last, CatalogItem item)
+        {
+            Vector3 position;
+            Quaternion rotation;
+            if (!GameBindings.PlacementFor(Player, item.Scale, item.Distance, out position, out rotation))
+            {
+                _session.Status = "Couldn't find where you are.";
+                return;
+            }
+            float floorY = position.y;
+            Bounds b;
+            float width = Tanks.FishTank.TryGetBounds(last, out b) ? Mathf.Max(b.size.x, b.size.z) : 1.5f;
+            Vector3 flat = last.transform.position - position;
+            flat.y = 0f;
+            if (flat.magnitude < width * 0.6f)
+            {
+                Camera cam = GameBindings.CameraFor(Player);
+                Vector3 right = cam != null ? new Vector3(cam.transform.right.x, 0f, cam.transform.right.z).normalized : Vector3.right;
+                position = last.transform.position + right * (width + 0.2f);
+            }
+            PlaceCopy(last, item, position, last.transform.rotation, floorY);
         }
 
         /// <summary>Pass to SessionManager.PlayerJoined: refreshes the save-slot labels each time this player's menu opens.</summary>
@@ -338,10 +366,6 @@ namespace WobblyMods.HouseMenu
         /// <summary>Another of item right beside target (one width to the player's right), same size, facing and color.</summary>
         private void CopyBeside(GameObject target, CatalogItem item)
         {
-            float scale = GameBindings.ScaleOf(target);
-            Color color;
-            bool hasColor = GameBindings.ColorOf(target, out color);
-
             // Beside it: one object-width to the player's right.
             Bounds b;
             float width = Tanks.FishTank.TryGetBounds(target, out b) ? Mathf.Max(b.size.x, b.size.z) : 1.5f;
@@ -349,9 +373,18 @@ namespace WobblyMods.HouseMenu
             Vector3 right = cam != null ? new Vector3(cam.transform.right.x, 0f, cam.transform.right.z).normalized : Vector3.right;
             Vector3 position = target.transform.position + right * (width + 0.2f);
 
+            PlaceCopy(target, item, position, target.transform.rotation, null);
+        }
+
+        /// <summary>Makes item at position and rotation with target's size and color, as one undo step. floorY: rest on that floor.</summary>
+        private void PlaceCopy(GameObject target, CatalogItem item, Vector3 position, Quaternion rotation, float? floorY)
+        {
+            float scale = GameBindings.ScaleOf(target);
+            Color color;
+            bool hasColor = GameBindings.ColorOf(target, out color);
             PlayerSession session = _session;
             _session.Status = "Copying " + item.DisplayName + "...";
-            GameBindings.SpawnAt(item, Player, position, target.transform.rotation, (placed, problem) =>
+            GameBindings.SpawnAt(item, Player, position, rotation, (placed, problem) =>
             {
                 if (placed == null)
                 {
@@ -363,6 +396,7 @@ namespace WobblyMods.HouseMenu
                     placed.transform.localScale *= scale;
                     GameBindings.NoteScale(placed, scale);
                 }
+                if (floorY.HasValue && item.Build == null) GameBindings.RestOnFloor(placed, floorY.Value);
                 if (hasColor) ObjectEdits.ApplyColor(placed, color);
                 session.Undo.Push("copied " + item.DisplayName, () => ObjectEdits.Remove(placed));
                 session.Status = "Copied " + item.DisplayName + ".";

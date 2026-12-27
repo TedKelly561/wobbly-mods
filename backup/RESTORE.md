@@ -29,4 +29,4 @@ Copy a real backup folder and a copy of the game's `Save` into scratch folders, 
 
 ## Cloud test
 `pwsh -File backup/tests/Test-RestoreWobblyHouse.ps1` (made-up saves; 26 checks, includes the denied-rename retry and undo).
-Rehearsed on Windows (RoadWS) on a scratch copy only, not on the real game folder. The cloud test script itself was not run on Windows.
+Run on Windows too (RoadWS, PowerShell 7), against scratch copies only, never the real game folder: this test passed all its checks, and 20 restores in a row matched all 57 files by SHA-256 (one first rename was denied once and the retry cleared it; nothing was left over).

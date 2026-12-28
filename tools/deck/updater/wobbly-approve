@@ -4,6 +4,7 @@
 # Run it yourself in Konsole (no root needed) after the pull request was reviewed and merged on GitHub:
 #     wobbly-approve              approve the newest commit on main
 #     wobbly-approve <commit>     approve this commit (must be on main)
+#     wobbly-approve --tap        same, but the summary and the yes/no are a pop-up you tap (Desktop Mode, no keyboard)
 # It fetches main, shows what would change compared with what is installed, points out files that run code during
 # the build, and asks you to type yes. Then it writes the full commit id to ~/.local/share/wobbly-mods/approved-commit.txt.
 set -uo pipefail
@@ -14,7 +15,15 @@ LIB="${WOBBLY_LIB:-$HOME/.local/lib/wobbly-mods/wobbly-deck-common.sh}"
 [ -d "$WOBBLY_REPO/.git" ] || { echo "No clone of the mods at $WOBBLY_REPO. Run install-deck-updater.sh first."; exit 1; }
 fetch_branch || { echo "Could not get the latest version from GitHub."; exit 1; }
 TIP="$(commit_of "origin/$WOBBLY_BRANCH")" || { echo "Cannot read origin/$WOBBLY_BRANCH."; exit 1; }
-case "${1:-}" in -*) echo "Usage: wobbly-approve [commit]"; exit 1 ;; esac
+TAP=0
+if [ "${1:-}" = "--tap" ]; then TAP=1; shift; fi
+case "${1:-}" in -*) echo "Usage: wobbly-approve [--tap] [commit]"; exit 1 ;; esac
+SUMMARY=""
+if [ "$TAP" = 1 ]; then
+    command -v kdialog >/dev/null && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || { echo "Tap mode needs Desktop Mode (kdialog not found)."; exit 1; }
+    SUMMARY="$(mktemp)"; trap 'rm -f "$SUMMARY"' EXIT
+    exec 3>&1 1>"$SUMMARY"   # the summary goes to a file for the pop-up instead of the screen
+fi
 if [ -n "${1:-}" ]; then TARGET_COMMIT="$(commit_of "$1")" || { echo "'$1' is not a commit in the clone."; exit 1; }; else TARGET_COMMIT="$TIP"; fi
 on_branch "$TARGET_COMMIT" || { echo "${TARGET_COMMIT:0:7} is not on GitHub's $WOBBLY_BRANCH. Only commits on $WOBBLY_BRANCH can be approved."; exit 1; }
 
@@ -46,9 +55,16 @@ elif [ "$INSTALLED" = "$TARGET_COMMIT" ]; then echo; echo "That version is alrea
 else echo; echo "(The installed version is unknown here, so there is no list of changes.)"; fi
 
 echo
-printf 'Approve %s for this Deck? Type yes to approve: ' "${TARGET_COMMIT:0:7}"
-read -r ANSWER < /dev/tty || ANSWER=""
-case "$(printf '%s' "$ANSWER" | tr 'A-Z' 'a-z' | tr -d ' ')" in yes) ;; *) echo "Not approved. Nothing changed."; exit 1 ;; esac
+if [ "$TAP" = 1 ]; then
+    exec 1>&3 3>&-
+    # Only a tap on the Approve button counts. Closing the window, Esc or any error means no.
+    kdialog --title "Approve Wobbly mods update?" --yes-label "Approve ${TARGET_COMMIT:0:7}" --no-label "Cancel" \
+        --yesno "$(cat "$SUMMARY")"$'\n\n'"Check that this is the version you expect. Approve only if it is." || { echo "Not approved. Nothing changed."; exit 1; }
+else
+    printf 'Approve %s for this Deck? Type yes to approve: ' "${TARGET_COMMIT:0:7}"
+    read -r ANSWER < /dev/tty || ANSWER=""
+    case "$(printf '%s' "$ANSWER" | tr 'A-Z' 'a-z' | tr -d ' ')" in yes) ;; *) echo "Not approved. Nothing changed."; exit 1 ;; esac
+fi
 write_approved "$TARGET_COMMIT" || { echo "Could not write $WOBBLY_APPROVED."; exit 1; }
 log "Approved $TARGET_COMMIT for install (was ${PREV:-nothing})."
 echo "Approved. wobbly-update installs it on its next run (within the hour, when the game is closed)."

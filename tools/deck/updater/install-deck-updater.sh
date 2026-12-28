@@ -12,7 +12,7 @@
 # It installs no mods. Then run `wobbly-approve`, and the timer (or `systemctl --user start wobbly-update.service`) installs.
 set -euo pipefail
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-for f in wobbly-deck-common.sh wobbly-update wobbly-approve wobbly-restore; do [ -f "$SRC/$f" ] || { echo "Missing $f next to this installer."; exit 1; }; done
+for f in wobbly-deck-common.sh wobbly-update wobbly-approve wobbly-restore wobbly-tap; do [ -f "$SRC/$f" ] || { echo "Missing $f next to this installer."; exit 1; }; done
 command -v git >/dev/null || { echo "git is not installed."; exit 1; }
 [ -x "$HOME/.dotnet/dotnet" ] || command -v dotnet >/dev/null || echo "Note: no .NET SDK found (~/.dotnet or path). Builds will fail until it is installed."
 
@@ -23,9 +23,9 @@ if [ -f "$BIN/wobbly-update" ] && ! grep -q 'approved-commit' "$BIN/wobbly-updat
     cp -f "$BIN/wobbly-update" "$DATA/old-scripts/wobbly-update.$(date +%Y%m%d-%H%M%S)"; echo "Saved the old wobbly-update to $DATA/old-scripts."
 fi
 install -m 0644 "$SRC/wobbly-deck-common.sh" "$LIBDIR/wobbly-deck-common.sh"
-for f in wobbly-update wobbly-approve wobbly-restore; do install -m 0755 "$SRC/$f" "$BIN/$f"; done
+for f in wobbly-update wobbly-approve wobbly-restore wobbly-tap; do install -m 0755 "$SRC/$f" "$BIN/$f"; done
 { echo "$(date '+%Y-%m-%d %H:%M:%S')  Installer put the Deck updater in $BIN and $LIBDIR (from $SRC)."
-  for f in "$LIBDIR/wobbly-deck-common.sh" "$BIN/wobbly-update" "$BIN/wobbly-approve" "$BIN/wobbly-restore"; do echo "  sha256 $(sha256sum "$f" | cut -d' ' -f1)  $(basename "$f")"; done; } | tee -a "$DATA/update.log"
+  for f in "$LIBDIR/wobbly-deck-common.sh" "$BIN/wobbly-update" "$BIN/wobbly-approve" "$BIN/wobbly-restore" "$BIN/wobbly-tap"; do echo "  sha256 $(sha256sum "$f" | cut -d' ' -f1)  $(basename "$f")"; done; } | tee -a "$DATA/update.log"
 
 REPO="$DATA/repo"; URL="${WOBBLY_REPO_URL:-https://github.com/TedKelly561/wobbly-mods.git}"
 if [ -d "$REPO/.git" ]; then git -C "$REPO" fetch --quiet --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
@@ -50,6 +50,20 @@ OnUnitActiveSec=1h
 [Install]
 WantedBy=timers.target
 UNIT
+# Desktop Mode icons (tap with the touchscreen): the applications menu and the Desktop folder.
+APPS="$HOME/.local/share/applications"; DESK="$HOME/Desktop"; mkdir -p "$APPS" "$DESK"
+icon() { # id, title, tap-step
+    for d in "$APPS" "$DESK"; do
+        printf '[Desktop Entry]\nType=Application\nName=%s\nExec="%s/wobbly-tap" %s\nTerminal=false\nIcon=applications-games\n' "$2" "$BIN" "$3" > "$d/wobbly-$1.desktop"
+        chmod +x "$d/wobbly-$1.desktop"
+    done
+}
+icon check "Wobbly: check version" check
+icon backup "Wobbly: back up saves" backup
+icon install "Wobbly: approve and install" install
+icon undo "Wobbly: undo last install" undo
+command -v kdialog >/dev/null || echo "Note: kdialog not found, so the icons will not work. Use wobbly-approve in Konsole instead."
+
 systemctl --user daemon-reload
 systemctl --user enable --now wobbly-update.timer
 echo

@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Tap-only steps for the Steam Deck (Desktop Mode, no keyboard). Each desktop icon runs one of these:
+#     wobbly-tap check      show what is installed, approved and the last log lines
+#     wobbly-tap backup     copy the mod settings and Skylar's saves to ~/WobblyBackups/deck-<time>
+#     wobbly-tap install    approve (tap Approve), back up, then install the approved version
+#     wobbly-tap undo       pick one of the last 3 installed versions and put it back
+# Approval is still a person at the Deck choosing Approve on the pop-up: nothing here approves by itself.
+set -uo pipefail
+LIB="${WOBBLY_LIB:-$HOME/.local/lib/wobbly-mods/wobbly-deck-common.sh}"
+# shellcheck source=/dev/null
+. "$LIB" || { echo "Cannot read $LIB. Run install-deck-updater.sh again." >&2; exit 1; }
+BIN="${WOBBLY_BIN:-$HOME/.local/bin}"
+command -v kdialog >/dev/null || { echo "kdialog not found. Use Desktop Mode, or run wobbly-approve in Konsole." >&2; exit 1; }
+T="Wobbly mods"
+say() { kdialog --title "$T" --msgbox "$1"; }
+
+GAME_DIR="$(find_game || true)"
+check_game "$GAME_DIR" || { say "Could not find the Wobbly Life folder. Nothing was changed."; exit 1; }
+TARGET="$GAME_DIR/BepInEx/plugins/WobblyMods"; HIST="$GAME_DIR/BepInEx/WobblyMods-history"
+
+do_backup() {
+    local dest="${WOBBLY_BACKUPS:-$HOME/WobblyBackups}/deck-$(date +%Y%m%d-%H%M%S)" n=0 save
+    mkdir -p "$dest" || return 1
+    [ -d "$GAME_DIR/BepInEx/config" ] && cp -a "$GAME_DIR/BepInEx/config" "$dest/config" && n=$((n + 1))
+    # The game's own save lives in the Proton prefix, in the same Steam library as the game.
+    for save in "$GAME_DIR"/../../compatdata/*/pfx/drive_c/users/steamuser/AppData/LocalLow/RubberBandGames/"Wobbly Life"/Save; do
+        [ -d "$save" ] && cp -a "$save" "$dest/Save" && n=$((n + 1)) && break
+    done
+    [ "$n" -gt 0 ] || { rmdir "$dest" 2>/dev/null; return 1; }
+    BACKUP_DEST="$dest"; BACKUP_PARTS="$n"; log "Backup: $dest ($n parts)"
+}
+
+case "${1:-}" in
+check)
+    say "Installed: $(read_line "$TARGET/installed-commit.txt" | cut -c1-7)
+Approved:  $(read_line "$WOBBLY_APPROVED" | cut -c1-7)
+Game running: $(game_running && echo yes || echo no)
+
+Last log lines:
+$(tail -n 5 "$WOBBLY_LOG" 2>/dev/null | cut -c1-110)" ;;
+backup)
+    if do_backup; then say "Backed up $BACKUP_PARTS part(s) to:
+$BACKUP_DEST"; else say "Nothing was backed up (no settings or save found). Nothing was changed."; exit 1; fi ;;
+install)
+    game_running && { say "Close Wobbly Life first, then tap this icon again."; exit 1; }
+    "$BIN/wobbly-approve" --tap || exit 1
+    do_backup || { kdialog --title "$T" --warningyesno "No backup could be made. Install anyway?" --yes-label "Install anyway" --no-label "Stop" || exit 1; }
+    systemctl --user start wobbly-update.service
+    say "$(tail -n 4 "$WOBBLY_LOG" | cut -c1-110)
+
+Installed now: $(read_line "$TARGET/installed-commit.txt" | cut -c1-7)
+${BACKUP_DEST:+Backup: $BACKUP_DEST}" ;;
+undo)
+    game_running && { say "Close Wobbly Life first, then tap this icon again."; exit 1; }
+    mapfile -t KEPT < <(ls -1 "$HIST" 2>/dev/null | sort -r)
+    [ "${#KEPT[@]}" -gt 0 ] || { say "No earlier versions are kept yet."; exit 1; }
+    ARGS=(); for k in "${KEPT[@]}"; do ARGS+=("$k" "$k  (commit $(read_line "$HIST/$k/installed-commit.txt" | cut -c1-7))"); done
+    PICK="$(kdialog --title "$T" --menu "Put back which version?" "${ARGS[@]}")" || exit 1
+    kdialog --title "$T" --yesno "Put back $PICK? The current version is kept too." --yes-label "Put it back" --no-label "Cancel" || exit 1
+    OUT="$("$BIN/wobbly-restore" "$PICK" 2>&1 | tail -n 3)"; say "$OUT" ;;
+*) echo "Usage: wobbly-tap check|backup|install|undo"; exit 1 ;;
+esac

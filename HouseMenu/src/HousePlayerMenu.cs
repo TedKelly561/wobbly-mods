@@ -314,7 +314,6 @@ namespace WobblyMods.HouseMenu
             });
         }
 
-        /// <summary>Runs an edit on the thing the player is looking at (or the last thing they placed).</summary>
         /// <summary>
         /// Change tab Bigger/Smaller. Skylar wore the black cat costume and pressed these, but they only ever resized a
         /// placed object, never the costume. So: an object she is looking at wins; otherwise a worn costume is resized
@@ -332,6 +331,7 @@ namespace WobblyMods.HouseMenu
                 : (factor > 1f ? "That's as big as it goes." : "That's as small as it goes."));
         }
 
+        /// <summary>Runs an edit on the thing the player is looking at (or the last thing they placed).</summary>
         private void WithTarget(System.Func<GameObject, string> edit)
         {
             GameObject target = CurrentTarget();

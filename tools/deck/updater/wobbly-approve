@@ -57,9 +57,11 @@ else echo; echo "(The installed version is unknown here, so there is no list of 
 echo
 if [ "$TAP" = 1 ]; then
     exec 1>&3 3>&-
-    # Only a tap on the Approve button counts. Closing the window, Esc or any error means no.
-    kdialog --title "Approve Wobbly mods update?" --yes-label "Approve ${TARGET_COMMIT:0:7}" --no-label "Cancel" \
-        --yesno "$(cat "$SUMMARY")"$'\n\n'"Check that this is the version you expect. Approve only if it is." || { echo "Not approved. Nothing changed."; exit 1; }
+    # A list with "No" preselected: a stray tap or Enter on OK keeps No. Approving takes two taps (pick Yes, then OK).
+    # Cancel, Esc, closing the window, or any error approves nothing.
+    CHOICE="$(kdialog --title "Approve Wobbly mods update?" --radiolist "$(cat "$SUMMARY")"$'\n\n'"Approve only if this is the version you expect." \
+        no "No, do not approve (default)" on  yes "Yes, approve ${TARGET_COMMIT:0:7}" off)" || CHOICE=""
+    [ "$CHOICE" = "yes" ] || { echo "Not approved. Nothing changed."; exit 1; }
 else
     printf 'Approve %s for this Deck? Type yes to approve: ' "${TARGET_COMMIT:0:7}"
     read -r ANSWER < /dev/tty || ANSWER=""

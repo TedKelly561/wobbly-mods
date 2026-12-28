@@ -76,6 +76,21 @@ namespace WobblyMods.Core
             return now >= _nextCheck;
         }
 
+        /// <summary>
+        /// Counts the "item ..." lines of a saved house: what is really in the text. Use this, not the number of
+        /// things in memory: HouseLayout.Save() leaves out an item whose id has a space in it, so the two can differ.
+        /// </summary>
+        public static int CountItems(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return 0;
+            int n = 0;
+            foreach (string line in text.Split('\n'))
+            {
+                if (line.StartsWith("item ", StringComparison.Ordinal)) n++;
+            }
+            return n;
+        }
+
         /// <summary>Counts the things in a house file (lines that aren't blank or # comments).</summary>
         public static int CountLines(string text)
         {

@@ -89,11 +89,7 @@ namespace WobblyMods.HouseMenu
                     // How big the last autosave was, so a house that is still being put back after a load isn't mistaken for a small one.
                     if (File.Exists(path))
                     {
-                        int items = 0;
-                        foreach (string line in File.ReadAllText(path).Split('\n'))
-                        {
-                            if (line.StartsWith("item ", StringComparison.Ordinal)) items++;
-                        }
+                        int items = AutoSaver.CountItems(File.ReadAllText(path));
                         House.Seed(items);
                     }
                     _seeded = true; // only once it worked, so a hiccup at start is tried again next round
@@ -104,8 +100,10 @@ namespace WobblyMods.HouseMenu
                 }
             }
             HouseLayout layout = GameBindings.Snapshot();
-            string text = layout.Items.Count == 0 ? null : layout.Save() + "# placed-as-given\n";
-            Report("house", House.Offer(now, path, text, layout.Items.Count), House, path, layout.Items.Count, ref _lastHouseError);
+            // Count what is in the text, not layout.Items.Count: Save() skips an item whose id has a space.
+            string saved = layout.Items.Count == 0 ? null : layout.Save() + "# placed-as-given\n";
+            int count = AutoSaver.CountItems(saved);
+            Report("house", House.Offer(now, path, count == 0 ? null : saved, count), House, path, count, ref _lastHouseError);
         }
 
         private static void CheckBlocks(double now)

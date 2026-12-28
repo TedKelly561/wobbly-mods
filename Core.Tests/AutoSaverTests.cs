@@ -125,4 +125,27 @@ public class AutoSaverTests : IDisposable
         Assert.Equal(3, AutoSaver.CountLines(House(3) + "\n   \n# placed-as-given\n"));
         Assert.Equal(0, AutoSaver.CountLines(null));
     }
+
+    [Fact]
+    public void CountItemsMatchesTheSavedTextEvenWithAnIdThatHasASpace()
+    {
+        var layout = new HouseLayout();
+        layout.Items.Add(new HouseItem { Id = "chair", Scale = 1f });
+        layout.Items.Add(new HouseItem { Id = "odd chair", Scale = 1f }); // Save() leaves this one out
+        layout.Items.Add(new HouseItem { Id = "table", Scale = 1f });
+        string text = layout.Save();
+        Assert.Equal(3, layout.Items.Count);
+        Assert.Equal(2, AutoSaver.CountItems(text));
+        Assert.Equal(0, AutoSaver.CountItems(null));
+        Assert.Equal(0, AutoSaver.CountItems("wobbly-house 1\n# placed-as-given\n"));
+    }
+
+    [Fact]
+    public void ShrinkRuleUsesTheSavedCountSoSkippedIdsDontHideADrop()
+    {
+        var s = new AutoSaver(60, 5);
+        s.Offer(60, Auto(), House(10), 10);
+        // Memory says 10 things (some with odd ids), the text has only 5 lines: 5*4 < 10*3 -> held.
+        Assert.Equal(AutoSaveResult.Held, s.Offer(120, Auto(), House(5), AutoSaver.CountLines(House(5))));
+    }
 }

@@ -102,6 +102,47 @@ namespace WobblyMods.HouseMenu
             return root;
         }
 
+        /// <summary>
+        /// A string of holiday bulbs (red, orange, gold and green) between two little posts, blinking in turns
+        /// like the party lights.
+        /// </summary>
+        public static GameObject HolidayLights(Vector3 position, Quaternion rotation)
+        {
+            var root = new GameObject("Holiday lights");
+            root.transform.SetPositionAndRotation(position, rotation);
+            const float width = 4.5f;
+            const float height = 2.2f;
+            Part(root.transform, PrimitiveType.Cylinder, Pole, new Vector3(-width / 2, height / 2, 0), new Vector3(0.08f, height / 2, 0.08f), true);
+            Part(root.transform, PrimitiveType.Cylinder, Pole, new Vector3(width / 2, height / 2, 0), new Vector3(0.08f, height / 2, 0.08f), true);
+
+            Color[] palette = { new Color(1f, 0.15f, 0.15f), Orange, new Color(1f, 0.85f, 0.2f), Green };
+            const int bulbs = 12;
+            Twinkle twinkle = root.AddComponent<Twinkle>();
+            for (int i = 0; i < bulbs; i++)
+            {
+                float t = i / (float)(bulbs - 1);
+                float x = Mathf.Lerp(-width / 2, width / 2, t);
+                float sag = Mathf.Sin(t * Mathf.PI) * 0.4f;
+                Color c = palette[i % palette.Length];
+                bool realLight = i == 2 || i == 6 || i == 9; // lights are costly; the rest just glow
+                Light light;
+                Material bulb = Glow(root.transform, c, new Vector3(x, height - sag, 0), 0.15f, realLight ? 4f : 0f, 0.8f, out light);
+                twinkle.Add(bulb, c, light);
+            }
+            return root;
+        }
+
+        /// <summary>A warm glowing star on a short post, to stand beside the holiday tree.</summary>
+        public static GameObject StarLight(Vector3 position, Quaternion rotation)
+        {
+            var root = new GameObject("Star light");
+            root.transform.SetPositionAndRotation(position, rotation);
+            Part(root.transform, PrimitiveType.Cylinder, Pole, new Vector3(0, 0.04f, 0), new Vector3(0.4f, 0.04f, 0.4f), true);
+            Part(root.transform, PrimitiveType.Cylinder, Pole, new Vector3(0, 0.45f, 0), new Vector3(0.05f, 0.4f, 0.05f), true);
+            Glow(root.transform, new Color(1f, 0.85f, 0.2f), new Vector3(0, 1.0f, 0), 0.4f, 6f, 1.2f);
+            return root;
+        }
+
         private static GameObject FloorLamp(string name, Color color, Vector3 position, Quaternion rotation)
         {
             var root = new GameObject(name);

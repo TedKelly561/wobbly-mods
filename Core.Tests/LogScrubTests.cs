@@ -63,4 +63,17 @@ public class LogScrubTests
         Assert.Null(LogScrub.Clean(null));
         Assert.Equal("", LogScrub.Clean(""));
     }
+
+    [Fact]
+    public void LongHexRunOnItsOwnLineIsRemoved()
+    {
+        Assert.DoesNotContain(FakeTicket, LogScrub.Clean(FakeTicket));
+    }
+
+    [Fact]
+    public void OtherTokenLabelsAreRemoved()
+    {
+        Assert.DoesNotContain(FakeTicket, LogScrub.Clean("SteamTicket=" + FakeTicket));
+        Assert.DoesNotContain(FakeTicket, LogScrub.Clean("Authorization: Bearer " + FakeTicket));
+    }
 }

@@ -109,4 +109,15 @@ public class SaveFilesTests : IDisposable
         SaveFiles.WriteWithBackups(path, "one", 3);
         Assert.Equal(path, SaveFiles.Newer(path, path));
     }
+
+    [Fact]
+    public void SavingTheSameTextAgainKeepsTheOlderBackups()
+    {
+        string path = Slot();
+        SaveFiles.WriteWithBackups(path, "good", 3);
+        SaveFiles.WriteWithBackups(path, "next", 3);
+        for (int i = 0; i < 5; i++) SaveFiles.WriteWithBackups(path, "next", 3);
+        Assert.Equal("good", File.ReadAllText(SaveFiles.BackupPath(path, 1)));
+        Assert.Equal("next", File.ReadAllText(path));
+    }
 }

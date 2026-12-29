@@ -61,6 +61,13 @@ change them), saves the old `wobbly-update` in `~/.local/share/wobbly-mods/old-s
 - Last result for the mod's menu: `BepInEx/plugins/WobblyMods/update-status.txt`.
 - The zip route above still works for a first install without internet; the zip's mods are not tied to an approval.
 
+## Tapping instead of typing (Desktop Mode)
+
+After `install-deck-updater.sh` (run once from a reviewed checkout of `main`), four icons appear on the Desktop and in the applications menu:
+**Wobbly: check version**, **Wobbly: back up saves**, **Wobbly: approve and install** and **Wobbly: undo last install**.
+They need `kdialog` (part of Desktop Mode). Approve and install shows what changed and a two-choice list with **No** already selected, so a stray tap or Enter approves nothing; approving takes two taps (pick Yes, then OK). Cancel and closing the pop-up also approve nothing.
+It then backs up the settings and the saves to `~/WobblyBackups/deck-<time>` and starts the install. Approval is still given on the Deck by a person; nothing here approves remotely.
+
 ## What is different on a Deck
 
 - **Saves stay on the Deck** (`<game>/BepInEx/config/WobblyHouse` and `WobblyBuilds`): `[Saves] SaveFolder`

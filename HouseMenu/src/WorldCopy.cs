@@ -15,7 +15,7 @@ namespace WobblyMods.HouseMenu
     /// 2. Catalog props (beds, wardrobe, toys...): the game's network spawner stopped answering for all 26 of them
     ///    (menu self-test, 2026-11-21), so the menu now places a static copy made from the prop's prefab.
     ///
-    /// Copies last until the game closes (world copies aren't in house saves yet). Slots are shared by all players.
+    /// Copies last until the game closes (world copies aren't in house saves yet). Each player has their own nine slots.
     /// </summary>
     internal static class WorldCopy
     {
@@ -24,10 +24,29 @@ namespace WobblyMods.HouseMenu
         private const int MaxRenderers = 80;
         private const float Reach = 30f;
 
-        private static readonly GameObject[] Templates = new GameObject[Slots];
-        private static readonly string[] Names = new string[Slots];
-        private static readonly float[] Masses = new float[Slots];   // > 0 = the original was a loose thing, so copies are loose too
-        private static readonly int[] Pasted = new int[Slots];
+        /// <summary>One player's nine copy slots (each player has their own, so split-screen players don't overwrite each other).</summary>
+        private sealed class Shelf
+        {
+            public readonly GameObject[] Templates = new GameObject[Slots];
+            public readonly string[] Names = new string[Slots];
+            public readonly float[] Masses = new float[Slots];   // > 0 = the original was a loose thing, so copies are loose too
+            public readonly int[] Pasted = new int[Slots];
+            public int Next;
+        }
+
+        private static readonly Shelf[] Shelves = CreateShelves();
+
+        private static Shelf[] CreateShelves()
+        {
+            var all = new Shelf[8];
+            for (int i = 0; i < all.Length; i++) all[i] = new Shelf();
+            return all;
+        }
+
+        private static Shelf ShelfOf(int player)
+        {
+            return Shelves[player & 7];
+        }
         private static readonly string[] Reasons = new string[8];
 
         /// <summary>Why nothing can be copied right now (for the text under the +), or null.</summary>
@@ -35,12 +54,11 @@ namespace WobblyMods.HouseMenu
         {
             return Reasons[player & 7];
         }
-        private static int _next;
         private static Transform _shelf;
 
-        public static string IconKey(int slot)
+        public static string IconKey(int player, int slot)
         {
-            return "worldcopy" + (slot + 1);
+            return "worldcopy" + ((player & 7) + 1) + "_" + (slot + 1);
         }
 
         /// <summary>The name of what "Copy this" would copy right now, or null. For the crosshair label.</summary>
@@ -55,6 +73,7 @@ namespace WobblyMods.HouseMenu
         /// <summary>Copies what that player is aiming at into the next slot. Returns a message; every try is logged.</summary>
         public static string Copy(int player)
         {
+            Shelf shelf = ShelfOf(player);
             try
             {
                 string reason;
@@ -73,26 +92,26 @@ namespace WobblyMods.HouseMenu
 
                 if (_shelf == null)
                 {
-                    var shelf = new GameObject("Wobbly copies shelf");
-                    UnityEngine.Object.DontDestroyOnLoad(shelf);
-                    shelf.SetActive(false);
-                    _shelf = shelf.transform;
+                    var shelfObject = new GameObject("Wobbly copies shelf");
+                    UnityEngine.Object.DontDestroyOnLoad(shelfObject);
+                    shelfObject.SetActive(false);
+                    _shelf = shelfObject.transform;
                 }
                 template.transform.SetParent(_shelf, true);
 
-                int slot = _next;
-                _next = (_next + 1) % Slots;
-                if (Templates[slot] != null) UnityEngine.Object.Destroy(Templates[slot]);
-                Templates[slot] = template;
-                Names[slot] = Nice(root.name);
+                int slot = shelf.Next;
+                shelf.Next = (shelf.Next + 1) % Slots;
+                if (shelf.Templates[slot] != null) UnityEngine.Object.Destroy(shelf.Templates[slot]);
+                shelf.Templates[slot] = template;
+                shelf.Names[slot] = Nice(root.name);
                 // Skylar's request (2026-11-22): if the original moves around (a tennis ball, a floaty), so does the copy.
                 Rigidbody body = root.GetComponentInChildren<Rigidbody>();
-                Masses[slot] = body != null ? Mathf.Clamp(body.mass, 0.2f, 60f) : 0f;
-                Pasted[slot] = 0;
-                IconCache.PictureOf(IconKey(slot), template, TabTheme.Light(TabTheme.Furniture, 0.6f));
+                shelf.Masses[slot] = body != null ? Mathf.Clamp(body.mass, 0.2f, 60f) : 0f;
+                shelf.Pasted[slot] = 0;
+                IconCache.PictureOf(IconKey(player, slot), template, TabTheme.Light(TabTheme.Furniture, 0.6f));
                 Plugin.Log.LogInfo("Copy this: player " + (player + 1) + " copied '" + Path(root.transform) + "' into slot " +
-                                   (slot + 1) + " (" + template.transform.childCount + " pieces, " + (Masses[slot] > 0f ? "loose, mass " + Masses[slot].ToString("0.0") : "fixed") + ").");
-                return "Copied the " + Names[slot] + "! It's in My copies, picture " + (slot + 1) + ".";
+                                   (slot + 1) + " (" + template.transform.childCount + " pieces, " + (shelf.Masses[slot] > 0f ? "loose, mass " + shelf.Masses[slot].ToString("0.0") : "fixed") + ").");
+                return "Copied the " + shelf.Names[slot] + "! It's in My copies, picture " + (slot + 1) + ".";
             }
             catch (Exception e)
             {
@@ -104,14 +123,15 @@ namespace WobblyMods.HouseMenu
         /// <summary>Places a copy from that slot in front of the player. Returns the new object, or null with a message.</summary>
         public static GameObject Paste(int player, int slot, out string message)
         {
-            if (slot < 0 || slot >= Slots || Templates[slot] == null)
+            Shelf shelf = ShelfOf(player);
+            if (slot < 0 || slot >= Slots || shelf.Templates[slot] == null)
             {
                 message = "That one is empty. Pick Copy this, aim at something and tap RB.";
                 return null;
             }
 
             Bounds size;
-            float longest = MeshBounds(Templates[slot], true, out size) ? Mathf.Max(size.size.x, size.size.z) : 1f;
+            float longest = MeshBounds(shelf.Templates[slot], true, out size) ? Mathf.Max(size.size.x, size.size.z) : 1f;
             Vector3 position;
             Quaternion rotation;
             if (!GameBindings.PlacementFor(player, 1f, 2f + longest, out position, out rotation))
@@ -121,24 +141,24 @@ namespace WobblyMods.HouseMenu
             }
 
             // Each one a little to the side of the last, so several copies don't land inside each other.
-            int n = Pasted[slot]++;
+            int n = shelf.Pasted[slot]++;
             position += rotation * new Vector3(((n % 5) - 2) * (longest + 0.15f), 0f, -(n / 5 % 3) * (longest + 0.15f));
 
-            GameObject copy = UnityEngine.Object.Instantiate(Templates[slot], position, rotation);
-            copy.name = Names[slot];
+            GameObject copy = UnityEngine.Object.Instantiate(shelf.Templates[slot], position, rotation);
+            copy.name = shelf.Names[slot];
             copy.SetActive(true);
             GameBindings.Register(copy, player);
             GameBindings.RestOnFloor(copy, position.y);
-            if (Masses[slot] > 0f)
+            if (shelf.Masses[slot] > 0f)
             {
                 var body = copy.AddComponent<Rigidbody>();
-                body.mass = Masses[slot];
+                body.mass = shelf.Masses[slot];
                 body.drag = 0.1f;
                 body.angularDrag = 0.4f;
                 body.collisionDetectionMode = CollisionDetectionMode.Continuous;
             }
-            Plugin.Log.LogInfo("Copy this: player " + (player + 1) + " placed copy " + (slot + 1) + " (" + Names[slot] + ") at " + copy.transform.position.ToString("0.0") + ".");
-            message = "Placed the " + Names[slot] + ".";
+            Plugin.Log.LogInfo("Copy this: player " + (player + 1) + " placed copy " + (slot + 1) + " (" + shelf.Names[slot] + ") at " + copy.transform.position.ToString("0.0") + ".");
+            message = "Placed the " + shelf.Names[slot] + ".";
             return copy;
         }
 

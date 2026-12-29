@@ -60,6 +60,10 @@ namespace WobblyMods.HouseMenu
             Tanks.TankMaterials.Instancing = Config.Bind("Aquarium", "Instancing", true,
                 "Lets the graphics card draw many same-colored parts of the aquariums in one go (faster on a slow card). " +
                 "Turn off if parts of an aquarium look wrong or go missing.").Value;
+            Build.BuildRenderer.MergeColliders = Config.Bind("Build", "MergeColliders", false,
+                "Test setting. true = in the Build menu, joins touching same-size solid pieces into one collision box per chunk, " +
+                "so very big builds draw with less stutter. Walking and removing pieces should feel the same. " +
+                "Takes effect for chunks drawn after the game starts. Turn off if you can't remove the right piece or can't stand on a build.").Value;
             HiddenItems.Load();
             // New key names (0.34.0) so the new defaults apply on PCs that saved the old ones.
             Fun.Init(Config.Bind("Fun", "SwarmFishSize", 0.35f,

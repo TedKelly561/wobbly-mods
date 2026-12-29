@@ -73,7 +73,7 @@ namespace WobblyMods.HouseMenu
                 return "Nothing placed yet to save.";
             }
             string text = layout.Save() + PlacedAsGivenMark + "\n";
-            string things = " (" + layout.Items.Count + " things)";
+            string things = " (" + layout.SavableCount + " things)";
 
             // The shared folder first, checked right now (not just when the game started).
             string shared = SharedPath(slot);
@@ -153,6 +153,14 @@ namespace WobblyMods.HouseMenu
                 return "House " + slot + " couldn't be read.";
             }
             foreach (string w in warnings) Plugin.Log.LogWarning("House " + slot + ": " + w);
+
+            if (layout.Truncated)
+            {
+                // Cut short (half-synced file, power cut). Leave what's standing alone and don't offer to save over it.
+                Plugin.Log.LogWarning("House " + slot + ": the file says " + layout.DeclaredItems + " things but only " +
+                                      layout.ItemLines + " lines are there; not loading it. Try house" + slot + ".bak1.");
+                return "House " + slot + " looks cut short, so it wasn't loaded. Ask a grown-up to check its .bak1 file.";
+            }
 
             // Older files: model-pack furniture was saved with a hidden half turn, and the redtail with its lift
             // already added, so both came back wrong on every load. They are now placed exactly as saved; take the

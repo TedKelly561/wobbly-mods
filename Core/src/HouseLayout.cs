@@ -39,10 +39,47 @@ namespace WobblyMods.Core
 
         public readonly List<HouseItem> Items = new List<HouseItem>();
 
+        /// <summary>The item count a newer save wrote on its second line ("# items N"), or -1 for older files.</summary>
+        public int DeclaredItems = -1;
+
+        /// <summary>How many item lines the file had, good or bad (set by Load).</summary>
+        public int ItemLines;
+
+        /// <summary>True when the file ended without its final newline (set by Load).</summary>
+        public bool CutOffEnd;
+
+        /// <summary>
+        /// A file that says how many items it holds (every save since this check was added) but has fewer item
+        /// lines, or stops mid-line, was cut short (half-synced Drive file, power cut). Files from before the
+        /// count have no "# items" line and always load as they did. The caller should not wipe the house for a cut file.
+        /// </summary>
+        public bool Truncated
+        {
+            get { return DeclaredItems >= 0 && (ItemLines < DeclaredItems || CutOffEnd); }
+        }
+
+        /// <summary>How many items Save will really write (ids with spaces or no id are left out).</summary>
+        public int SavableCount
+        {
+            get
+            {
+                int n = 0;
+                foreach (HouseItem it in Items) if (!string.IsNullOrEmpty(it.Id) && it.Id.IndexOf(' ') < 0) n++;
+                return n;
+            }
+        }
+
         public string Save()
         {
             var sb = new StringBuilder();
             sb.Append(Header).Append(' ').Append(FormatVersion.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            int writable = 0;
+            foreach (HouseItem it in Items)
+            {
+                if (!string.IsNullOrEmpty(it.Id) && it.Id.IndexOf(' ') < 0) writable++;
+            }
+            // A comment line, so older versions skip it. Lets Load tell a cut-off file from a complete one.
+            sb.Append("# items ").Append(writable.ToString(CultureInfo.InvariantCulture)).Append('\n');
             foreach (HouseItem it in Items)
             {
                 if (string.IsNullOrEmpty(it.Id) || it.Id.IndexOf(' ') >= 0)
@@ -82,6 +119,12 @@ namespace WobblyMods.Core
                 string t = line.Trim();
                 if (t.Length == 0 || t[0] == '#')
                 {
+                    int declared;
+                    if (sawHeader && layout.DeclaredItems < 0 && t.StartsWith("# items ", StringComparison.Ordinal) &&
+                        int.TryParse(t.Substring(8).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out declared) && declared >= 0)
+                    {
+                        layout.DeclaredItems = declared;
+                    }
                     continue;
                 }
 
@@ -104,6 +147,7 @@ namespace WobblyMods.Core
                     continue;
                 }
 
+                layout.ItemLines++;
                 HouseItem item;
                 string why;
                 if (TryParseItem(parts, out item, out why))
@@ -121,6 +165,7 @@ namespace WobblyMods.Core
                 error = "empty house file";
                 return null;
             }
+            layout.CutOffEnd = text.Length > 0 && text[text.Length - 1] != '\n';
             return layout;
         }
 

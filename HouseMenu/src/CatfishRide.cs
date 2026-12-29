@@ -101,17 +101,18 @@ namespace WobblyMods.HouseMenu
             foreach (UnityEngine.Object o in UnityEngine.Object.FindObjectsOfType(vehicleType))
             {
                 Component c = o as Component;
-                if (c == null || Rides.ContainsKey(c.gameObject)) continue;
+                if (c == null || Rides.ContainsKey(c.gameObject) || FailedInWorldMode.Contains(c.gameObject)) continue;
                 try
                 {
                     Ride ride = Apply(c.gameObject);
-                    if (ride == null) continue;
+                    if (ride == null) { FailedInWorldMode.Add(c.gameObject); continue; }
                     ride.FromWorldMode = true;
                     Rides[c.gameObject] = ride;
                     added++;
                 }
                 catch (Exception e)
                 {
+                    FailedInWorldMode.Add(c.gameObject); // don't retry (and re-log) the same vehicle every sweep
                     Plugin.Log.LogWarning("Catfish world: " + c.name + " skipped: " + e.Message);
                 }
             }
@@ -122,6 +123,7 @@ namespace WobblyMods.HouseMenu
         /// <summary>Puts back every vehicle that "every car is a catfish" changed (her own invincible rides stay).</summary>
         public static int RestoreAll()
         {
+            FailedInWorldMode.Clear();
             var back = new List<GameObject>();
             foreach (KeyValuePair<GameObject, Ride> pair in Rides)
             {
@@ -159,10 +161,28 @@ namespace WobblyMods.HouseMenu
             return "Turned the catfish.";
         }
 
+        /// <summary>Vehicles the world sweep couldn't turn into catfish; not retried until the mode is switched off.</summary>
+        private static readonly HashSet<GameObject> FailedInWorldMode = new HashSet<GameObject>();
+
         private static Ride Apply(GameObject vehicle)
         {
-            // Measure the vehicle (its own renderers, not riders) before hiding anything.
             var ride = new Ride { Vehicle = vehicle };
+            try
+            {
+                return ApplyTo(vehicle, ride);
+            }
+            catch (Exception)
+            {
+                // Don't leave a stray fish on the vehicle (the world sweep would add another one every 2 seconds).
+                if (ride.Fish != null) UnityEngine.Object.Destroy(ride.Fish);
+                foreach (Renderer r in ride.Hidden) { if (r != null) r.enabled = true; }
+                throw;
+            }
+        }
+
+        private static Ride ApplyTo(GameObject vehicle, Ride ride)
+        {
+            // Measure the vehicle (its own renderers, not riders) before hiding anything.
             Bounds bounds = new Bounds(vehicle.transform.position, Vector3.zero);
             bool any = false;
             foreach (Renderer r in vehicle.GetComponentsInChildren<Renderer>())

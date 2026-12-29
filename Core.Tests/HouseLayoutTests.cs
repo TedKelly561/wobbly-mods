@@ -90,6 +90,6 @@ public class HouseLayoutTests
         var h = new HouseLayout();
         h.Items.Add(new HouseItem { Id = "two words", Scale = 1f });
         h.Items.Add(new HouseItem { Id = "", Scale = 1f });
-        Assert.Equal("wobbly-house 1\n", h.Save());
+        Assert.Equal("wobbly-house 1\n# items 0\n", h.Save());
     }
 }

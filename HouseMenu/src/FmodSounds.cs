@@ -142,7 +142,7 @@ namespace WobblyMods.HouseMenu
         }
 
         /// <summary>True if the sound was handed to FMOD.</summary>
-        public static bool TryPlay(MenuSound sound)
+        public static bool TryPlay(MenuSound sound, int player = -1)
         {
             EnsureSetup();
             if (!_ready) return false;
@@ -152,7 +152,9 @@ namespace WobblyMods.HouseMenu
 
             try
             {
-                Camera cam = Camera.main;
+                // The acting player's own camera when known (split screen), else the main camera.
+                Camera cam = player >= 0 ? GameBindings.CameraFor(player) : null;
+                if (cam == null) cam = Camera.main;
                 Vector3 at = cam != null ? cam.transform.position : Vector3.zero;
                 _playOneShot.Invoke(null, new object[] { path, at });
                 return true;

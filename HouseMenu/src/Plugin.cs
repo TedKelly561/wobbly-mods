@@ -95,6 +95,8 @@ namespace WobblyMods.HouseMenu
                 "Family's choice: LB and RB together, or Map (UILB+UIRB,Map). Empty = keyboard only.").Value;
             _actions.QuickPlace = Config.Bind("Controller", "BuildQuickPlaceAction", "UIRB",
                 "Build mode (on, menu closed): quick tap places the current piece at the ghost.").Value;
+            _repeatPlace = Config.Bind("Controller", "RepeatPlace", true,
+                "Menu closed: tap RB to place the last tile you picked again (beside the last one), tap LB right after to undo it.");
             _actions.QuickUndo = Config.Bind("Controller", "BuildQuickUndoAction", "UILB",
                 "Build mode (on, menu closed): quick tap undoes your last piece.").Value;
             _actions.TabNext = Config.Bind("Controller", "TabNextAction", "UIRB",
@@ -143,6 +145,8 @@ namespace WobblyMods.HouseMenu
             if (UpdateStatus.Problem != null) Log.LogWarning(UpdateStatus.Problem);
         }
 
+        private ConfigEntry<bool> _repeatPlace;
+
         private void Update()
         {
             MenuSounds.Tick();
@@ -187,6 +191,20 @@ namespace WobblyMods.HouseMenu
                     if (said != null)
                     {
                         Log.LogInfo("Player " + (pair.Key + 1) + " quick build: " + said);
+                        MenuSounds.Play(pair.Value.QuickPlaceTapped ? MenuSound.Pop : MenuSound.Swish);
+                        continue;
+                    }
+                }
+
+                // Menu closed, nothing else wants the bumper: RB places the last picked thing again, LB takes it back.
+                // Not while the game's own screens have the controls (RB/LB are the game's buttons there).
+                if (_repeatPlace.Value && menuClosed && menu != null &&
+                    (pair.Value.QuickPlaceTapped || pair.Value.QuickUndoTapped) && Fun.GameControlsOn(pair.Key))
+                {
+                    string again = pair.Value.QuickPlaceTapped ? HousePlayerMenu.RepeatPlace(menu) : HousePlayerMenu.RepeatUndo(menu);
+                    if (again != null)
+                    {
+                        Log.LogInfo("Player " + (pair.Key + 1) + " repeat: " + again);
                         MenuSounds.Play(pair.Value.QuickPlaceTapped ? MenuSound.Pop : MenuSound.Swish);
                     }
                 }

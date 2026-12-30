@@ -52,12 +52,87 @@ namespace WobblyMods.HouseMenu
         private static readonly System.Collections.Generic.Dictionary<PlayerSession, HousePlayerMenu> JustBuilt =
             new System.Collections.Generic.Dictionary<PlayerSession, HousePlayerMenu>();
 
+        private static readonly System.Collections.Generic.Dictionary<PlayerSession, HousePlayerMenu> Menus =
+            new System.Collections.Generic.Dictionary<PlayerSession, HousePlayerMenu>();
+
+        // "Right bumper keeps placing the last thing" (Skylar, 2026-12-27): the last tile picked, and until when a
+        // quick LB tap still undoes what RB just placed (so LB only means "undo" right after placing).
+        private CatalogItem _lastPick;
+        private float _undoArmedUntil;
+        private const float UndoWindow = 30f;
+
+        /// <summary>
+        /// Menu closed, no tool or build ghost: RB places another of the last tile this player picked, in front of
+        /// them (beside the last one only if it would overlap). Returns what happened, or null if nothing has been picked yet.
+        /// </summary>
+        public static string RepeatPlace(PlayerSession session)
+        {
+            HousePlayerMenu menu;
+            if (session == null || !Menus.TryGetValue(session, out menu) || menu._lastPick == null) return null;
+            return menu.RepeatLast();
+        }
+
+        /// <summary>LB tap after RB placed something: undoes it. Null (so the game keeps LB) when nothing was placed lately.</summary>
+        public static string RepeatUndo(PlayerSession session)
+        {
+            HousePlayerMenu menu;
+            if (session == null || !Menus.TryGetValue(session, out menu) || Time.unscaledTime > menu._undoArmedUntil) return null;
+            string undone = session.Undo.UndoLast();
+            if (undone == null) return null;
+            menu._undoArmedUntil = Time.unscaledTime + UndoWindow;
+            session.Status = "Undid: " + undone;
+            return "Undid: " + undone;
+        }
+
+        private string RepeatLast()
+        {
+            CatalogItem item = _lastPick;
+            _undoArmedUntil = Time.unscaledTime + UndoWindow;
+            GameObject last = GameBindings.LastSpawnedBy(Player);
+            if (last == null || GameBindings.CatalogIdOf(last) != item.Id)
+            {
+                Spawn(item);
+                return "Placing " + item.DisplayName + ".";
+            }
+            PlaceLikeLast(last, item);
+            return "Placing another " + item.DisplayName + ".";
+        }
+
+        /// <summary>
+        /// Another of item where a menu pick would put it (in front of the player, so she can walk around and plant),
+        /// with the last one's size, turn and color. If that spot is the one the last one already took (she hasn't
+        /// moved), it goes beside the last one instead.
+        /// </summary>
+        private void PlaceLikeLast(GameObject last, CatalogItem item)
+        {
+            Vector3 position;
+            Quaternion rotation;
+            if (!GameBindings.PlacementFor(Player, item.Scale, item.Distance, out position, out rotation))
+            {
+                _session.Status = "Couldn't find where you are.";
+                return;
+            }
+            float floorY = position.y;
+            Bounds b;
+            float width = Tanks.FishTank.TryGetBounds(last, out b) ? Mathf.Max(b.size.x, b.size.z) : 1.5f;
+            Vector3 flat = last.transform.position - position;
+            flat.y = 0f;
+            if (flat.magnitude < width * 0.6f)
+            {
+                Camera cam = GameBindings.CameraFor(Player);
+                Vector3 right = cam != null ? new Vector3(cam.transform.right.x, 0f, cam.transform.right.z).normalized : Vector3.right;
+                position = last.transform.position + right * (width + 0.2f);
+            }
+            PlaceCopy(last, item, position, last.transform.rotation, floorY);
+        }
+
         /// <summary>Pass to SessionManager.PlayerJoined: refreshes the save-slot labels each time this player's menu opens.</summary>
         public static void Attach(PlayerSession session)
         {
             HousePlayerMenu menu;
             if (!JustBuilt.TryGetValue(session, out menu)) return;
             JustBuilt.Remove(session);
+            Menus[session] = menu;
             session.Menu.OpenChanged += open => { if (open) menu.RefreshSlotLabels(); };
         }
 
@@ -224,6 +299,8 @@ namespace WobblyMods.HouseMenu
 
         private void Spawn(CatalogItem item)
         {
+            _lastPick = item;
+            _undoArmedUntil = Time.unscaledTime + UndoWindow;
             _session.Status = "Placing " + item.DisplayName + "...";
             Plugin.Log.LogInfo("Menu pick: player " + (Player + 1) + " picked " + item.Id + " (" + item.DisplayName + ").");
             PlayerSession session = _session;
@@ -283,10 +360,12 @@ namespace WobblyMods.HouseMenu
                 return;
             }
 
-            float scale = GameBindings.ScaleOf(target);
-            Color color;
-            bool hasColor = GameBindings.ColorOf(target, out color);
+            CopyBeside(target, item);
+        }
 
+        /// <summary>Another of item right beside target (one width to the player's right), same size, facing and color.</summary>
+        private void CopyBeside(GameObject target, CatalogItem item)
+        {
             // Beside it: one object-width to the player's right.
             Bounds b;
             float width = Tanks.FishTank.TryGetBounds(target, out b) ? Mathf.Max(b.size.x, b.size.z) : 1.5f;
@@ -294,9 +373,18 @@ namespace WobblyMods.HouseMenu
             Vector3 right = cam != null ? new Vector3(cam.transform.right.x, 0f, cam.transform.right.z).normalized : Vector3.right;
             Vector3 position = target.transform.position + right * (width + 0.2f);
 
+            PlaceCopy(target, item, position, target.transform.rotation, null);
+        }
+
+        /// <summary>Makes item at position and rotation with target's size and color, as one undo step. floorY: rest on that floor.</summary>
+        private void PlaceCopy(GameObject target, CatalogItem item, Vector3 position, Quaternion rotation, float? floorY)
+        {
+            float scale = GameBindings.ScaleOf(target);
+            Color color;
+            bool hasColor = GameBindings.ColorOf(target, out color);
             PlayerSession session = _session;
             _session.Status = "Copying " + item.DisplayName + "...";
-            GameBindings.SpawnAt(item, Player, position, target.transform.rotation, (placed, problem) =>
+            GameBindings.SpawnAt(item, Player, position, rotation, (placed, problem) =>
             {
                 if (placed == null)
                 {
@@ -308,6 +396,7 @@ namespace WobblyMods.HouseMenu
                     placed.transform.localScale *= scale;
                     GameBindings.NoteScale(placed, scale);
                 }
+                if (floorY.HasValue && item.Build == null) GameBindings.RestOnFloor(placed, floorY.Value);
                 if (hasColor) ObjectEdits.ApplyColor(placed, color);
                 session.Undo.Push("copied " + item.DisplayName, () => ObjectEdits.Remove(placed));
                 session.Status = "Copied " + item.DisplayName + ".";

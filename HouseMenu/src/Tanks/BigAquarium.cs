@@ -83,6 +83,7 @@ namespace WobblyMods.HouseMenu.Tanks
             ok += Aquarium.Safely("big aquarium floor 5", () => Rainforest(t, rng));
             Plugin.Log.LogInfo("Big aquarium: built " + ok + " of 10 parts; " + _fishLoaded + " of " + _fishWanted + " animals and plants loaded; " +
                                t.GetComponentsInChildren<Renderer>().Length + " things to draw, " + t.GetComponentsInChildren<Light>().Length + " lights.");
+            TankSpeed.Apply(t, Top);
             return root;
         }
 

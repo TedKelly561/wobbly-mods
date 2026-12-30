@@ -60,6 +60,12 @@ namespace WobblyMods.HouseMenu
             Tanks.TankMaterials.Instancing = Config.Bind("Aquarium", "Instancing", true,
                 "Lets the graphics card draw many same-colored parts of the aquariums in one go (faster on a slow card). " +
                 "Turn off if parts of an aquarium look wrong or go missing.").Value;
+            Tanks.TankSpeed.QuietShadows = Config.Bind("Aquarium", "QuietShadows", true,
+                "Big aquarium: stop drawing shadows for fish, plants and rocks on the floors the sun can't reach (faster on a slow card, looks the same). " +
+                "Takes effect the next time a Big aquarium is placed.").Value;
+            Tanks.TankSpeed.FarLights = Config.Bind("Aquarium", "FarLights", true,
+                "Big aquarium: switch off its lights while every player is far from them, and back on when you come near (faster on a slow card). " +
+                "Turn off if a light ever looks missing. Takes effect the next time a Big aquarium is placed.").Value;
             HiddenItems.Load();
             // New key names (0.34.0) so the new defaults apply on PCs that saved the old ones.
             Fun.Init(Config.Bind("Fun", "SwarmFishSize", 0.35f,

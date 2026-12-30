@@ -15,10 +15,10 @@ import sys
 
 from PIL import Image, ImageStat
 
-SURFACES = ["wood", "fabric", "rug", "fur", "leaves", "metal", "plastic", "sisal", "scales", "tire"]
+SURFACES = ["wood", "fabric", "rug", "fur", "leaves", "metal", "plastic", "sisal", "scales", "tire", "sand", "stone"]
 SIZE = 512
 MEAN = 0.85 * 255
-SPREAD = {"plastic": 10, "metal": 16}  # quieter surfaces; everything else uses DEFAULT_SPREAD
+SPREAD = {"plastic": 10, "metal": 16, "sand": 14}  # quieter surfaces; everything else uses DEFAULT_SPREAD
 DEFAULT_SPREAD = 24  # standard deviation in 0-255 grey levels
 
 

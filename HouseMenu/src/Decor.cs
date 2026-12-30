@@ -1,4 +1,5 @@
 using UnityEngine;
+using WobblyMods.Core.Shapes;
 using WobblyMods.HouseMenu.Tanks;
 
 namespace WobblyMods.HouseMenu
@@ -151,7 +152,11 @@ namespace WobblyMods.HouseMenu
             p.transform.SetParent(parent, false);
             p.transform.localPosition = pos;
             p.transform.localScale = scale;
-            p.GetComponent<Renderer>().sharedMaterial = TankMaterials.Solid(color); // shared; a glow ball takes its own copy in Glow
+            // Lamp poles, bases and posts are painted metal (shared, picture fitted to their size); glow balls stay
+            // plain colour and take their own copy in Glow.
+            Material look = color == Pole ? TankSurfaces.Shared(color, Surfaces.Metal) : TankMaterials.Solid(color);
+            p.GetComponent<Renderer>().sharedMaterial = look;
+            TankSurfaces.FitFor(p, look);
             return p.transform;
         }
     }

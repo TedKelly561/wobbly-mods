@@ -1,4 +1,5 @@
 using UnityEngine;
+using WobblyMods.Core.Shapes;
 
 namespace WobblyMods.HouseMenu.Tanks
 {
@@ -70,9 +71,9 @@ namespace WobblyMods.HouseMenu.Tanks
             bask.transform.SetParent(root, false);
             bask.transform.localPosition = new Vector3(-Width * 0.25f, FloorTop + 0.1f, 0);
             bask.transform.localScale = new Vector3(1.3f, 0.5f, 0.9f);
-            bask.GetComponent<Renderer>().sharedMaterial = TankMaterials.Shared(new Color(0.75f, 0.45f, 0.25f));
+            TankSurfaces.Apply(bask, new Color(0.75f, 0.45f, 0.25f), Surfaces.Stone);
             FishTank.Box(root, "Heat lamp", new Vector3(-Width * 0.25f, Height - 0.15f, 0), new Vector3(0.5f, 0.15f, 0.5f),
-                         TankMaterials.Shared(Critters.Orange), false);
+                         TankSurfaces.Shared(Critters.Orange, Surfaces.Metal), false);
             var lampLight = new GameObject("Heat lamp light").AddComponent<Light>();
             lampLight.transform.SetParent(root, false);
             lampLight.transform.localPosition = new Vector3(-Width * 0.25f, Height - 0.4f, 0);
@@ -150,14 +151,14 @@ namespace WobblyMods.HouseMenu.Tanks
             FishTank.Box(root, "Glass Left", new Vector3(-Width / 2, h / 2, 0), new Vector3(Glass, h, Depth), glass, true);
             FishTank.Box(root, "Glass Right", new Vector3(Width / 2, h / 2, 0), new Vector3(Glass, h, Depth), glass, true);
 
-            Material orange = TankMaterials.Shared(Critters.Orange);
+            Material orange = TankSurfaces.Shared(Critters.Orange, Surfaces.Plastic);
             const float rim = 0.14f;
             FishTank.Box(root, "Rim Front", new Vector3(0, h, -Depth / 2), new Vector3(Width + rim, rim, rim), orange, true);
             FishTank.Box(root, "Rim Back", new Vector3(0, h, Depth / 2), new Vector3(Width + rim, rim, rim), orange, true);
             FishTank.Box(root, "Rim Left", new Vector3(-Width / 2, h, 0), new Vector3(rim, rim, Depth + rim), orange, true);
             FishTank.Box(root, "Rim Right", new Vector3(Width / 2, h, 0), new Vector3(rim, rim, Depth + rim), orange, true);
             FishTank.Box(root, "Base", new Vector3(0, 0.1f, 0), new Vector3(Width + 0.25f, 0.2f, Depth + 0.25f),
-                         TankMaterials.Shared(Critters.Green), true);
+                         TankSurfaces.Shared(Critters.Green, Surfaces.Plastic), true);
             FishTank.Box(root, "Floor", new Vector3(0, (0.2f + FloorTop) / 2, 0), new Vector3(Width - 0.15f, FloorTop - 0.2f, Depth - 0.15f),
                          TankMaterials.Shared(floor), false);
             return root;
@@ -199,7 +200,7 @@ namespace WobblyMods.HouseMenu.Tanks
                 rock.transform.localScale = new Vector3(s * 1.3f, s * 0.7f, s);
                 rock.transform.localPosition = new Vector3(Rand(rng, -Width / 2 + 0.3f, Width / 2 - 0.3f), FloorTop + s * 0.15f,
                                                            Rand(rng, -Depth / 2 + 0.3f, Depth / 2 - 0.3f));
-                rock.GetComponent<Renderer>().sharedMaterial = TankMaterials.Shared(colors[i % colors.Length]);
+                TankSurfaces.Apply(rock, colors[i % colors.Length], Surfaces.Stone);
             }
         }
 

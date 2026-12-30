@@ -21,15 +21,17 @@ namespace WobblyMods.Core.Shapes
         public const string Sisal = "sisal";
         public const string Scales = "scales";
         public const string Tire = "tire";
+        public const string Sand = "sand";
+        public const string Stone = "stone";
 
         /// <summary>Every surface, in the order the textures are listed in models\textures\README.md.</summary>
-        public static readonly string[] All = { Wood, Fabric, Rug, Fur, Leaves, Metal, Plastic, Sisal, Scales, Tire };
+        public static readonly string[] All = { Wood, Fabric, Rug, Fur, Leaves, Metal, Plastic, Sisal, Scales, Tire, Sand, Stone };
 
         // How big one repeat of the picture is, in model units (meters for our own pieces).
         private static readonly Dictionary<string, float> TileSizes = new Dictionary<string, float>
         {
             { Wood, 0.6f }, { Fabric, 0.35f }, { Rug, 0.5f }, { Fur, 0.3f }, { Leaves, 0.3f },
-            { Metal, 0.8f }, { Plastic, 0.5f }, { Sisal, 0.25f }, { Scales, 0.25f }, { Tire, 0.2f },
+            { Metal, 0.8f }, { Plastic, 0.5f }, { Sisal, 0.25f }, { Scales, 0.25f }, { Tire, 0.2f }, { Sand, 0.6f }, { Stone, 0.5f },
         };
 
         public static float TileSize(string surface)

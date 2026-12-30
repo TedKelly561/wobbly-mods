@@ -615,6 +615,13 @@ namespace WobblyMods.HouseMenu.Build
             }
         }
 
+        /// <summary>The build as save text for the autosave (AutoSave.cs), or null when nothing is built. Changes nothing.</summary>
+        public string AutoSaveText(out int count)
+        {
+            count = _model.Count;
+            return count == 0 ? null : BuildSerializer.Write(_model, _grid, "Autosave");
+        }
+
         public string Save(int slot)
         {
             if (_model.Count == 0)

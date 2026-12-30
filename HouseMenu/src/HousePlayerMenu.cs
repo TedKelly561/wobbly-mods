@@ -347,6 +347,10 @@ namespace WobblyMods.HouseMenu
             grid.Add("Floatier (less gravity)", () => { _session.Status = Fun.Gravity(1); }).Icon = SymbolIcons.Key("up");
             grid.Add("Heavier (more gravity)", () => { _session.Status = Fun.Gravity(-1); }).Icon = SymbolIcons.Key("down");
             grid.Add("Normal gravity", () => { _session.Status = Fun.Gravity(0); }).Icon = SymbolIcons.Key("tofloor");
+            // Size buttons: draft, switched off in the config until tested (PlayerSize.cs).
+            grid.Add("Giant", () => { _session.Status = PlayerSize.Set(Player, PlayerSizes.Giant); }).Icon = SymbolIcons.Key("up");
+            grid.Add("Tiny", () => { _session.Status = PlayerSize.Set(Player, PlayerSizes.Tiny); }).Icon = SymbolIcons.Key("down");
+            grid.Add("Normal size", () => { _session.Status = PlayerSize.Set(Player, PlayerSizes.Normal); }).Icon = SymbolIcons.Key("tofloor");
             return page;
         }
 

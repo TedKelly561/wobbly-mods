@@ -159,6 +159,12 @@ namespace WobblyMods.HouseMenu
             return Rewear(player, "Turned the costume.");
         }
 
+        /// <summary>True while this player has a costume on.</summary>
+        public static bool IsWearing(int player)
+        {
+            return Wearing.ContainsKey(player);
+        }
+
         public static string Resize(int player, float factor)
         {
             _size.Value = Mathf.Clamp(_size.Value * factor, 0.4f, 3f);

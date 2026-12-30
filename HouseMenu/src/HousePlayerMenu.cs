@@ -165,8 +165,8 @@ namespace WobblyMods.HouseMenu
             _colorItem.Icon = SymbolIcons.Key("paint", Palette[_colorIndex]);
             change.Add("Copy", CopyTarget).Icon = SymbolIcons.Key("copy");
             change.Add("Turn", () => WithTarget(t => { ObjectEdits.Turn(t.transform, 45f, _session.Undo); return "Turned " + t.name + "."; })).Icon = SymbolIcons.Key("turn");
-            change.Add("Bigger", () => WithTarget(t => ObjectEdits.Resize(t, 1.25f, _session.Undo) ? "Bigger!" : "That's as big as it goes.")).Icon = SymbolIcons.Key("plus");
-            change.Add("Smaller", () => WithTarget(t => ObjectEdits.Resize(t, 0.8f, _session.Undo) ? "Smaller!" : "That's as small as it goes.")).Icon = SymbolIcons.Key("minus");
+            change.Add("Bigger", () => ResizeTarget(1.25f)).Icon = SymbolIcons.Key("plus");
+            change.Add("Smaller", () => ResizeTarget(0.8f)).Icon = SymbolIcons.Key("minus");
 
             // Save and put back everything placed with the menu (it would vanish when the game closes).
             var savePage = new MenuPage("Save house");
@@ -312,6 +312,23 @@ namespace WobblyMods.HouseMenu
                 session.Undo.Push("copied " + item.DisplayName, () => ObjectEdits.Remove(placed));
                 session.Status = "Copied " + item.DisplayName + ".";
             });
+        }
+
+        /// <summary>
+        /// Change tab Bigger/Smaller. Skylar wore the black cat costume and pressed these, but they only ever resized a
+        /// placed object, never the costume. So: an object she is looking at wins; otherwise a worn costume is resized
+        /// (the same as Dress up's Bigger costume); otherwise the last thing she placed.
+        /// </summary>
+        private void ResizeTarget(float factor)
+        {
+            if (Outfits.IsWearing(Player) && GameBindings.FindEditableInView(Player) == null)
+            {
+                _session.Status = Outfits.Resize(Player, factor > 1f ? 1.15f : 1f / 1.15f);
+                return;
+            }
+            WithTarget(t => ObjectEdits.Resize(t, factor, _session.Undo)
+                ? (factor > 1f ? "Bigger!" : "Smaller!")
+                : (factor > 1f ? "That's as big as it goes." : "That's as small as it goes."));
         }
 
         /// <summary>Runs an edit on the thing the player is looking at (or the last thing they placed).</summary>
